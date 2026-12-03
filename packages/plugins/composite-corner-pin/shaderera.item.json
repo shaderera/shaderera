@@ -1,0 +1,23 @@
+{
+  "name": "composite-corner-pin",
+  "type": "component",
+  "title": "Corner pin",
+  "description": "A corner pin, one WebGPU pass: one picture of any size drawn into four corners on the frame by a projective homography, an antialiased or feathered edge, transparent outside; the 3×3 matrix solver exported; bilinear on premultiplied values, premultiplied out",
+  "category": "Compositing",
+  "tags": [
+    "corner pin",
+    "homography",
+    "perspective",
+    "four corners",
+    "screen replacement",
+    "warp",
+    "composite",
+    "compositing",
+    "shader",
+    "wgsl"
+  ],
+  "version": "0.1.0",
+  "licence": "MIT",
+  "requires": { "items": { "render-canvas-texture": "^0.1.0" } },
+  "files": ["src/composite/corner-pin.ts", "src/composite/corner-pin.wgsl.ts"]
+}
