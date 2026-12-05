@@ -1,0 +1,24 @@
+{
+  "name": "image-fill-holes",
+  "type": "component",
+  "title": "Fill holes",
+  "description": "Fill where a mask says from the pixels around it, on the GPU: push-pull (the known pixels averaged down a pyramid, pulled back up into the hole and relaxed smooth), every pixel outside the mask kept bit for bit; smooth colour for a clean plate, an object removed or a picture extended past its edge, not a generative inpaint",
+  "category": "Compositing",
+  "tags": [
+    "fill",
+    "holes",
+    "inpaint",
+    "push-pull",
+    "clean plate",
+    "object removal",
+    "extend",
+    "mask",
+    "texture",
+    "shader",
+    "wgsl"
+  ],
+  "version": "0.1.0",
+  "licence": "MIT",
+  "requires": { "items": { "render-canvas-texture": "^0.1.0" } },
+  "files": ["src/image/fill-holes.ts", "src/image/fill-holes.wgsl.ts"]
+}

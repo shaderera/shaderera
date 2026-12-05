@@ -94,6 +94,7 @@ What is on the shelf:
   - `analysis-web-capture`: a web page's motion captured once as reference tracks, on an injected clock, in the person's own Chrome, from the load or a click, hover, leave or scroll; or its style facts at one moment (boxes, computed styles, the fonts each text was drawn with, a screenshot);
   - `render-srgb`: the sRGB transfer functions, display values to linear light and back, WGSL and CPU;
   - `render-gltf-read`: glTF and GLB models read into plain arrays, matrices and materials;
+  - `image-fill-holes`: a masked area of a picture filled smoothly from the pixels around it (push-pull), the rest kept bit for bit;
   - `image-fit`: a still into a box of a Canvas2D frame, cover or contain, drawn small the same every time;
   - `image-optical-flow`: the motion between two pictures, per pixel, on the GPU, as a texture of px moved and confidence;
   - `image-regions`: named regions of a photograph (mask, box, centre), from SAM 3.1 (words), SlimSAM in Node (points) or painted masks;

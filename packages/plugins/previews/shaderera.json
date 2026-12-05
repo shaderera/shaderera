@@ -33,6 +33,7 @@
           "format-broadcast-slate",
           "format-placement-specs",
           "format-safe-areas",
+          "image-fill-holes",
           "image-fit",
           "image-optical-flow",
           "image-regions",
@@ -280,6 +281,13 @@
       "params": {
         "item": "format-safe-areas",
         "state": "shorts"
+      }
+    },
+    "image-fill-holes": {
+      "label": "image-fill-holes",
+      "params": {
+        "item": "image-fill-holes",
+        "state": "default"
       }
     },
     "image-fit": {
