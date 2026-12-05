@@ -10,6 +10,8 @@ import {
   fontFamilies,
   frameStats,
   layoutSignature,
+  loopHolds,
+  loopSeam,
   meanAbsDiff,
   missingCopy,
   shotsOf,
@@ -189,4 +191,18 @@ test('excerpt: whole copy when it fits, else cut at a word boundary with an elli
     excerpt('Donaudampfschifffahrtsgesellschaftskapitän und noch sehr viele weitere Worte …', 30),
     'Donaudampfschifffahrtsgesellschaftskapitän…',
   )
+})
+
+test('loopSeam: the wrap against the median ordinary step; loopHolds: still ends or within maxSeam', () => {
+  const smooth = loopSeam(2, [2, 2.2, 1.8, 2])
+  assert.deepEqual(smooth, { wrap: 2, motion: 2, seam: 1 })
+  assert.equal(loopHolds(smooth, 2), true)
+  const jump = loopSeam(12, [2, 2, 2, 3])
+  assert.equal(jump.seam, 6)
+  assert.equal(loopHolds(jump, 2), false)
+  assert.equal(loopHolds(jump, 8), true)
+  // Ends that hold still: no ratio; they hold when the last frame matches frame 0.
+  assert.deepEqual(loopSeam(0.1, [0, 0, 0]), { wrap: 0.1, motion: 0, seam: null })
+  assert.equal(loopHolds(loopSeam(0.1, [0, 0, 0]), 2), true)
+  assert.equal(loopHolds(loopSeam(30, [0, 0, 0]), 2), false)
 })

@@ -27,6 +27,8 @@ import {
   footageHolds,
   frameStats,
   layoutSignature,
+  loopHolds,
+  loopSeam,
   lumaGrid,
   meanAbsDiff,
   missingCopy,
@@ -562,6 +564,54 @@ export const review = async (o: ReviewOptions): Promise<ReviewReport> => {
     status: judged(needHold !== undefined, hold + 1e-6 < (needHold ?? 0)),
     measured: `${say(hold)} held at the end${needHold === undefined ? '' : ` (need ${needHold} s)`}: pixels still ${say(stillPixels)}${child.has.inspect ? `, text and camera still ${say(stillLayout)}` : ''}`,
   })
+
+  // loop (#809): the step from the last frame to frame 0 against the ordinary steps between
+  // neighbouring frames at both ends, at the film's own frame times.
+  const wantLoop = req.loop
+  const maxSeam = typeof wantLoop === 'object' ? wantLoop.maxSeam : 2
+  if (count < 3)
+    checks.push({
+      id: 'loop',
+      title: 'loop',
+      status: 'unknown',
+      detail: `${count} frame${count === 1 ? '' : 's'}: too few to compare the wrap with an ordinary step`,
+    })
+  else {
+    const k = Math.min(4, Math.floor((count - 1) / 2))
+    const frameAt = async (i: number) => (await child.render(i / fps, 'preview')).pixels
+    const ends = [
+      ...Array.from({ length: k + 1 }, (_, j) => count - 1 - k + j),
+      ...Array.from({ length: k + 1 }, (_, j) => j),
+    ]
+    const px = new Map<number, Uint8Array>()
+    for (const i of new Set(ends)) px.set(i, await frameAt(i))
+    const at = (i: number) => px.get(i) as Uint8Array
+    const steps: number[] = []
+    for (let j = 0; j < k; j++) {
+      steps.push(meanAbsDiff(at(count - 1 - k + j), at(count - k + j)))
+      steps.push(meanAbsDiff(at(j), at(j + 1)))
+    }
+    const s = loopSeam(meanAbsDiff(at(count - 1), at(0)), steps)
+    const moves = s.motion >= 0.5 || samples.some((p) => (p.diff ?? 0) >= 0.5)
+    const holds = loopHolds(s, maxSeam)
+    const seamText =
+      s.seam === null
+        ? `the ends hold still, and the last frame and frame 0 ${s.wrap < 0.5 ? 'match' : 'differ'}`
+        : `${round(s.seam, 2)}× the median step between neighbouring frames at both ends (${round(s.motion, 2)})`
+    checks.push({
+      id: 'loop',
+      title: 'loop',
+      status: judged(wantLoop !== undefined, !moves || !holds),
+      measured: `wrap from the last frame to frame 0: ${round(s.wrap, 2)}, ${seamText}${wantLoop === undefined ? '' : `; at most ${maxSeam}×`}`,
+      detail:
+        wantLoop !== undefined && !moves
+          ? 'the film does not move: nothing loops'
+          : wantLoop !== undefined && !holds
+            ? 'the last frame jumps to frame 0: a seamless loop draws at t = duration what it draws at 0, and its last frame is the one before'
+            : undefined,
+      at: wantLoop !== undefined && moves && !holds ? [last, 0] : undefined,
+    })
+  }
 
   // reading: each text stays visible long enough to read, from the 0.25 s samples.
   if (noText)

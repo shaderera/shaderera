@@ -474,3 +474,53 @@ test('captions: review, render and the SRT number an out-of-order list with a bl
     await child.close()
   }
 })
+
+test('loop: a seamless loop passes a declared loop, a jump fails it, a still film fails it; undeclared, info', async () => {
+  const W = 64
+  const H = 36
+  /** A box at x, drawn across the right edge onto the left, as a loop wraps. */
+  const at = (x: number) => {
+    const pixels = new Uint8Array(W * H * 4)
+    for (let y = 10; y < 18; y++)
+      for (let i = 0; i < 8; i++)
+        pixels.set([255, 0, 0, 255], (y * W + ((((Math.round(x) + i) % W) + W) % W)) * 4)
+    return { pixels, layers: [{ name: 'box' }] }
+  }
+  const run = async (frame: (t: number) => ReturnType<typeof at>, loop?: Requirements['loop']) => {
+    const child = memoryChild({ size: { width: W, height: H }, frame })
+    try {
+      const r = await review({
+        project: memoryProject(),
+        child,
+        outDir: tempDir('review-loop'),
+        quick: true,
+        requirements: { version: 1, ...(loop ? { loop } : {}) },
+      })
+      return r.checks.find((c) => c.id === 'loop')
+    } finally {
+      await child.close()
+    }
+  }
+  // 1 s at 10 fps: the box crosses the frame once, so frame 10 (t = 1) would be frame 0.
+  const seamless = (t: number) => at(t * W)
+  const once = (t: number) => at(20 - 10 * t)
+  const still = () => at(20)
+
+  const info = await run(seamless)
+  assert.equal(info?.status, 'info')
+  const ratio = Number(/, ([\d.]+)× the median step/.exec(info?.measured ?? '')?.[1])
+  assert.ok(ratio > 0.8 && ratio < 1.25, info?.measured)
+  assert.equal((await run(seamless, true))?.status, 'pass')
+
+  const jump = await run(once, true)
+  assert.equal(jump?.status, 'fail')
+  assert.match(jump?.detail ?? '', /the last frame jumps to frame 0/)
+  assert.deepEqual(jump?.at, [0.9, 0])
+  assert.equal((await run(once))?.status, 'info')
+  assert.equal((await run(once, { maxSeam: 20 }))?.status, 'pass')
+
+  const none = await run(still, true)
+  assert.equal(none?.status, 'fail')
+  assert.match(none?.detail ?? '', /the film does not move/)
+  assert.match(none?.measured ?? '', /the ends hold still, and the last frame and frame 0 match/)
+})

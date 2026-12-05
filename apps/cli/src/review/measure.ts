@@ -123,6 +123,34 @@ export const endHold = (times: readonly number[], diffs: readonly number[], stil
   return (times[times.length - 1] as number) - (times[i] as number)
 }
 
+/**
+ * A loop's wrap (#809): the step from the last frame to frame 0 (`wrap`), against the median step
+ * between neighbouring frames at both ends (`motion`). `seam` is wrap / motion: about 1 where the
+ * last frame runs into the first as the film runs into its next frame; a jump is several times
+ * that. Null when the ends hold still, where only `wrap` says whether they match. Differences are
+ * mean absolute per channel, as `meanAbsDiff` gives them.
+ */
+export type LoopSeam = { wrap: number; motion: number; seam: number | null }
+
+export const loopSeam = (wrap: number, steps: readonly number[]): LoopSeam => {
+  const s = [...steps].sort((a, b) => a - b)
+  const mid = Math.floor(s.length / 2)
+  const motion =
+    s.length === 0
+      ? 0
+      : s.length % 2
+        ? (s[mid] as number)
+        : ((s[mid - 1] as number) + (s[mid] as number)) / 2
+  return { wrap, motion, seam: motion > 0 ? wrap / motion : null }
+}
+
+/**
+ * Whether a wrap holds: the last frame and frame 0 differ by less than a still frame does (the
+ * same threshold as `endHold`), or the wrap is at most `maxSeam` ordinary steps.
+ */
+export const loopHolds = (s: LoopSeam, maxSeam: number, still = 0.5) =>
+  s.wrap < still || (s.seam !== null && s.seam <= maxSeam)
+
 /** A stretch in which a clip's plate shows one frame: from the first to the last sample asking it. */
 export type FootageHold = { path: string; index: number; from: number; to: number }
 
