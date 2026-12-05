@@ -40,7 +40,8 @@ export const openFrame = async (W: number, H: number) => {
       device.queue.writeTexture({ texture }, px, { bytesPerRow: W * 4 }, [W, H])
       return { texture, px }
     },
-    read: (texture: GPUTexture) => readTexture(device, texture),
+    /** A texture read back: 4 bytes a texel (rgba8unorm) unless told otherwise (8 for rgba16float). */
+    read: (texture: GPUTexture, bytesPerTexel = 4) => readTexture(device, texture, bytesPerTexel),
     /** Channel c of pixel (x, y) in bytes read back. */
     at: (b: Uint8Array, x: number, y: number, c = 0) => b[(y * W + x) * 4 + c] ?? -1,
     done() {

@@ -1,0 +1,12 @@
+{
+  "caption": "Measures how far every pixel moved between two frames, on the GPU, with how sure it is of each.",
+  "states": [
+    {
+      "id": "default",
+      "label": "Default"
+    }
+  ],
+  "default": "default",
+  "audio": false,
+  "poster": 1.2
+}

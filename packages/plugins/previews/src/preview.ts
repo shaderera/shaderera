@@ -8,7 +8,8 @@ export type Preview = {
   render(t: number, o: RenderOptions): Promise<Layer[]>
   /** A few words of live state at t, set small at the caption's right (the pass, the bar). */
   status?(t: number): string
-  inspect?(t: number): Json
+  /** May wait, as a preview that reads the GPU back does. */
+  inspect?(t: number): Json | Promise<Json>
   audio?(): Promise<readonly AudioClip[]>
 }
 

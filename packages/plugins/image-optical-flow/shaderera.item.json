@@ -1,0 +1,24 @@
+{
+  "name": "image-optical-flow",
+  "type": "component",
+  "title": "Optical flow",
+  "description": "The motion between two pictures, per pixel, on the GPU: pyramidal Lucas-Kanade, coarse to fine, as an rgba16float texture of how far each pixel moved in px, with a confidence; for motion blur from footage, retiming, smears and matching CG to a plate",
+  "category": "Analysis & Tracking",
+  "tags": [
+    "optical flow",
+    "motion",
+    "motion vectors",
+    "lucas-kanade",
+    "motion blur",
+    "retime",
+    "footage",
+    "tracking",
+    "texture",
+    "shader",
+    "wgsl"
+  ],
+  "version": "0.1.0",
+  "licence": "MIT",
+  "requires": { "items": { "render-canvas-texture": "^0.1.0" } },
+  "files": ["src/image/optical-flow.ts", "src/image/optical-flow.wgsl.ts"]
+}
