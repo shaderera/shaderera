@@ -9,6 +9,7 @@
     "test:all": "node --test \"test/*.test.ts\" \"test/*.it.ts\""
   },
   "devDependencies": {
+    "@huggingface/transformers": "4.3.1",
     "@napi-rs/canvas": "1.0.10",
     "@react-spring/web": "9.7.5",
     "@shaderera/core": "workspace:*",

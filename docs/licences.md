@@ -110,7 +110,7 @@ imports (`requires.packages`): `three` 0.186.1 (MIT), `fast-png` 8.0.0 (MIT), `j
 (BSD-3-Clause), `@types/three` 0.186.0 (MIT), `opentype.js` 2.0.0 (MIT), `earcut` 3.2.3 (ISC),
 `@napi-rs/canvas` 1.0.10 (MIT), `@huggingface/transformers` 4.3.1 (Apache-2.0).
 
-`@huggingface/transformers` (`audio-listen`) brings `onnxruntime-node` 1.30.0 (MIT) and `sharp`
+`@huggingface/transformers` (`audio-listen`, and `image-regions`' point analyser when the person installs it) brings `onnxruntime-node` 1.30.0 (MIT) and `sharp`
 0.35.5 (Apache-2.0) into the project that adds it. `sharp`'s prebuilt binary
 (`@img/sharp-win32-x64` 0.35.5) carries libvips under LGPL-3.0-or-later, as a separate shared
 library. None of Shaderera's packages depends on it. The rest of its tree is MIT, Apache-2.0,
@@ -128,6 +128,7 @@ in a Shaderera package or a plugin.
 | `review-shots` | Python: PySceneDetect 0.7 (BSD-3-Clause), OpenCV (Apache-2.0), numpy (BSD-3-Clause) | TransNet V2's weights (MIT, Copyright (c) 2020 Tomáš Souček), 30 MB from `github.com/soCzech/TransNetV2` at commit `85cef72`, checked by sha256 |
 | `review-picture-reuse` | Python: OpenCV (Apache-2.0), numpy (BSD-3-Clause) | none |
 | `image-regions` (`regions-sam.py`) | Python: Meta's `sam3` (SAM License), PyTorch (BSD-3-Clause), einops (MIT), pycocotools (BSD-2-Clause), psutil (BSD-3-Clause), on Windows triton-windows (MIT) | SAM 3.1's weights (Meta's SAM License, accepted on Hugging Face), 3.3 GB |
+| `image-regions` (`regions-points.ts`) | `@huggingface/transformers` 4.3.1 in the project (Apache-2.0) | SlimSAM-77, `Xenova/slimsam-77-uniform` at revision `5850ab4` (ONNX of `nielsr/slimsam-77-uniform`, Apache-2.0), about 40 MB, checked by sha256 |
 | `audio-listen` | ffmpeg | CLAP, `Xenova/larger_clap_general` at revision `d78c399` (ONNX of `laion/larger_clap_general`, Apache-2.0), about 780 MB |
 | `audio-voice-repace` | ffmpeg; `--tempo` needs one built with librubberband (GPL-2.0-or-later) | none |
 
@@ -137,7 +138,8 @@ TensorFlow nor PyTorch. The network is ported from TransNet V2's MIT code, so
 `analysis-web-capture`'s page clock, `tools/inpage/clock.js`, is ported from
 [reanimate](https://github.com/NiazMorshed2007/reanimate)'s `clock.js` at commit `3f7a55a` (MIT,
 Copyright (c) 2026 Niaz Morshed), with Shaderera's fixes, and carries its copyright and
-permission notice. The SAM License is not an open-source licence: `image-regions` says so,
+permission notice. `image-regions`' `tools/regions-points.ts` takes its approach (SlimSAM as ONNX, pinned weights)
+from [RSMPS](https://github.com/GustafMos/rsmps)' AI Mask (MIT); no code is copied from it. The SAM License is not an open-source licence: `image-regions` says so,
 and the person accepts it before the weights download.
 
 The media plugins are fonts under SIL OFL 1.1, each with its OFL text beside the font files:

@@ -42,7 +42,7 @@ page, stop: use another source, or ask the person for the file.
 - Pictures: a numbered contact sheet of the candidates, then the full-size crop of what the shot
   needs. Stills to be pushed into want about 3,000 px on the long side.
 - To crop, push into or line up on one part of a picture (a face, the eyes, a hand), the
-  `image-regions` plugin measures its box and centre in the picture's pixels, once, from words.
+  `image-regions` plugin measures its box and centre in the picture's pixels, once, from words or from points.
   `image-fit`'s `cover` and `crop` keep that centre in frame. A grid drawn over the picture only
   gives a guess to within one cell.
 - Clips: a sheet at 1–2 fps, then 4–10 fps over the stretch with the action, so the moment the

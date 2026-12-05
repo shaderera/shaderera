@@ -8,7 +8,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import type { Host } from '@shaderera/core'
-import { encode } from 'fast-png'
+import { decode, encode } from 'fast-png'
 import jpeg from 'jpeg-js'
 
 const plugins = join(import.meta.dirname, '..')
@@ -156,6 +156,9 @@ test('image-regions: masks must be the size of the image, read from its PNG or J
   assert.deepEqual(imageSize(image.bytes), { width: W, height: H })
   const jpg = jpeg.encode({ width: 33, height: 21, data: new Uint8Array(33 * 21 * 4) }, 80).data
   assert.deepEqual(imageSize(new Uint8Array(jpg)), { width: 33, height: 21 })
+  // Fill bytes (0xFF) before a marker, as some cameras write before APP1.
+  const filled = new Uint8Array([0xff, 0xd8, 0xff, 0xff, ...jpg.subarray(2)])
+  assert.deepEqual(imageSize(filled), { width: 33, height: 21 })
   assert.throws(
     () => imageSize(new Uint8Array([1, 2, 3]), 'x.webp'),
     /x\.webp is not a PNG or JPEG/,
@@ -218,4 +221,116 @@ test('image-regions: the importer keeps to the project, to one image per folder,
   const outside = run(join(plugins, 'image-regions', 'README.md'), 'head=masks/head.png')
   assert.equal(outside.status, 2)
   assert.match(outside.stderr, /is outside this project/)
+})
+
+const { choose, parsePrompt, regionsFromPoints } = (await from(
+  'tools/regions-points.ts',
+)) as typeof import('../image-regions/tools/regions-points.ts')
+
+test('image-regions: points are label[@size]=x,y joined by + and -, inside the image, with one on the region', () => {
+  assert.deepEqual(parsePrompt('cat=10,5', W, H), {
+    label: 'cat',
+    points: [{ x: 10, y: 5, on: 1 }],
+  })
+  assert.deepEqual(parsePrompt('cat@small=+10,5+12.5,6-1,2', W, H), {
+    label: 'cat',
+    size: 'small',
+    points: [
+      { x: 10, y: 5, on: 1 },
+      { x: 12.5, y: 6, on: 1 },
+      { x: 1, y: 2, on: 0 },
+    ],
+  })
+  assert.throws(() => parsePrompt('10,5', W, H), /"10,5" is not label=x,y/)
+  assert.throws(() => parsePrompt('cat@tiny=10,5', W, H), /a size is @small, @medium or @large/)
+  assert.throws(() => parsePrompt('cat=10,5 12,6', W, H), /points are x,y joined by \+/)
+  assert.throws(() => parsePrompt('cat=10,5,12,6', W, H), /points are x,y joined by \+/)
+  assert.throws(() => parsePrompt('cat=40,5', W, H), /40,5 is outside the 40×30 image/)
+  assert.throws(() => parsePrompt('cat=-10,5', W, H), /has no point on the region/)
+})
+
+test('image-regions: of SAM three masks, a size picks by area, else the best rated', () => {
+  const big = { mask: rect(0, 0, 30, 20), score: 0.95 }
+  const mid = { mask: rect(0, 0, 10, 10), score: 0.97 }
+  const small = { mask: rect(0, 0, 3, 3), score: 0.8 }
+  const three = [big, small, mid]
+  assert.equal(choose(three), mid)
+  assert.equal(choose(three, 'small'), small)
+  assert.equal(choose(three, 'medium'), mid)
+  assert.equal(choose(three, 'large'), big)
+  assert.equal(choose([big], 'small'), big)
+  assert.throws(() => choose([]), /no mask/)
+})
+
+/** A segmenter that answers with three squares around the first point: 2, 4 and 8 px. */
+const fake = (
+  size: { width: number; height: number; pixels?: Uint8Array } = { width: W, height: H },
+) => {
+  const asked: unknown[] = []
+  return {
+    asked,
+    segmenter: {
+      tool: { script: 'tools/regions-points.ts', model: 'fake' },
+      open: async () => size,
+      mask: async (points: readonly { x: number; y: number; on: 0 | 1 }[]) => {
+        asked.push(points)
+        const p = points[0] as { x: number; y: number }
+        if (p.x === 0) return [{ mask: new Uint8Array(W * H), score: 0.5 }]
+        return [4, 2, 8].map((s, i) => ({
+          mask: rect(p.x - s / 2, p.y - s / 2, s, s),
+          score: [1.0123, 0.9, 0.7][i] as number,
+        }))
+      },
+    },
+  }
+}
+
+test('image-regions: points become regions through the segmenter, with its score, tool and the points as params', async () => {
+  const { asked, segmenter } = fake()
+  const made = await regionsFromPoints(image, ['eye=10,10-1,1', 'eye@large=30,10'], segmenter)
+  const doc = JSON.parse(made.json)
+  assert.deepEqual(
+    doc.regions.map((r: { id: string; score: number }) => [r.id, r.score]),
+    [
+      ['eye-0', 1],
+      ['eye-1', 0.7],
+    ],
+  )
+  assert.deepEqual(doc.regions[0].box, { x: 8, y: 8, width: 4, height: 4 })
+  assert.deepEqual(doc.regions[1].box, { x: 26, y: 6, width: 8, height: 8 })
+  assert.deepEqual(doc.tool, { script: 'tools/regions-points.ts', model: 'fake' })
+  assert.deepEqual(doc.params, { points: ['eye=10,10-1,1', 'eye@large=30,10'] })
+  assert.deepEqual(asked[0], [
+    { x: 10, y: 10, on: 1 },
+    { x: 1, y: 1, on: 0 },
+  ])
+  assert.ok(!made.files.some((f) => f.name === 'check.png'), 'no pixels, no check.png')
+})
+
+test('image-regions: points draw check.png over the image when the segmenter gives its pixels', async () => {
+  const pixels = new Uint8Array(W * H * 3).fill(200)
+  const made = await regionsFromPoints(
+    image,
+    ['a=10,10'],
+    fake({ width: W, height: H, pixels }).segmenter,
+  )
+  const check = made.files.find((f) => f.name === 'check.png')
+  assert.ok(check)
+  const png = decode(check.bytes)
+  assert.deepEqual([png.width, png.height, png.channels], [W, H, 3])
+  const at = (x: number, y: number) => [...png.data.subarray((y * W + x) * 3, (y * W + x) * 3 + 3)]
+  assert.deepEqual(at(0, 0), [90, 90, 90], 'outside every region: darkened')
+  assert.notDeepEqual(at(10, 10), [90, 90, 90], 'inside: tinted')
+})
+
+test('image-regions: points refuse an image decoded at another size, and a prompt that finds nothing', async () => {
+  await assert.rejects(
+    regionsFromPoints(image, ['a=5,5'], fake({ width: 30, height: 40 }).segmenter),
+    /assets\/face\.png decoded as 30×40, but its header says 40×30/,
+  )
+  await assert.rejects(
+    regionsFromPoints(image, ['a=5,5', 'b=0,3'], fake().segmenter),
+    /The points of b found nothing/,
+  )
+  await assert.rejects(regionsFromPoints(image, [], fake().segmenter), /No points/)
 })

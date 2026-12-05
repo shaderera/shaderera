@@ -9,7 +9,14 @@
 import { sha256 } from '@shaderera/core'
 import { decode } from 'fast-png'
 
-export type Masked = { label: string; mask: Uint8Array; width: number; height: number }
+/** A whole-image mask; `score` is the analyser's confidence, 0..1 (1 when omitted: a person's mask). */
+export type Masked = {
+  label: string
+  mask: Uint8Array
+  width: number
+  height: number
+  score?: number
+}
 export type Written = { json: string; files: { name: string; bytes: Uint8Array }[] }
 
 /** A PNG's or a JPEG's size from its header, as stored (EXIF orientation is not applied, as io.image does not). */
@@ -27,6 +34,11 @@ export const imageSize = (bytes: Uint8Array, label = 'image') => {
         continue
       }
       const marker = at(i + 1)
+      // Any marker may follow fill bytes, more 0xFF (T.81, B.1.1.2): cameras and editors write them.
+      if (marker === 0xff) {
+        i++
+        continue
+      }
       // SOF0–SOF15, except DHT (C4), JPG (C8) and DAC (CC), carry the frame's size.
       if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc)
         return { width: (at(i + 7) << 8) | at(i + 8), height: (at(i + 5) << 8) | at(i + 6) }
@@ -113,7 +125,7 @@ export const regionsFromMasks = async (
       region: {
         id,
         label: m.label,
-        score: 1,
+        score: m.score ?? 1,
         box: { x: x0, y: y0, width: w, height: h },
         centre: [Math.round((cx / sum) * 10) / 10, Math.round((cy / sum) * 10) / 10] as [
           number,
@@ -174,23 +186,29 @@ export const regionsFromMasks = async (
   return { json, files }
 }
 
-if (import.meta.main) {
+/**
+ * The command line every analyser here shares: the image as a project path (refused outside the
+ * project), `regions/<image name>/` or `--out` (refused when it holds another image's regions),
+ * the artifact built from the image's bytes, and the folder's old masks and check.png cleared
+ * before it is written. A build that throws exits 2 with its message, and nothing is written.
+ */
+export const runAnalyser = async (
+  args: string[],
+  usage: string,
+  build: (image: { path: string; bytes: Uint8Array }, pairs: string[]) => Promise<Written>,
+) => {
   const { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } = await import(
     'node:fs'
   )
   const { basename, extname, isAbsolute, join, relative, resolve } = await import('node:path')
-  const fail = (message: string) => {
+  const fail = (message: string): never => {
     console.error(message)
     process.exit(2)
   }
-  const args = process.argv.slice(2)
   const at = args.indexOf('--out')
   const outArg = at >= 0 ? args.splice(at, 2)[1] : undefined
   const [image, ...pairs] = args
-  if (!image || pairs.length === 0)
-    fail(
-      'Usage: node tools/regions-from-masks.ts <image> <label>=<mask.png>... [--out regions/<name>]',
-    )
+  if (!image || pairs.length === 0) fail(usage)
   const path = relative(process.cwd(), resolve(image as string)).replaceAll('\\', '/')
   if (path === '' || path.startsWith('../') || path === '..' || isAbsolute(path))
     fail(`${image} is outside this project: run from the project root, with the image inside it`)
@@ -201,23 +219,37 @@ if (import.meta.main) {
     if (was !== path)
       fail(`${out} holds the regions of ${was}; give this image its own folder with --out`)
   }
-  const masks = pairs.map((p) => {
-    const eq = p.indexOf('=')
-    if (eq < 1) fail(`"${p}" is not label=mask.png`)
-    const file = p.slice(eq + 1)
-    return { label: p.slice(0, eq), ...coverage(readFileSync(file), file) }
-  })
-  const written = await regionsFromMasks(
-    { path, bytes: readFileSync(path) },
-    masks,
-    { script: 'tools/regions-from-masks.ts' },
-    { masks: pairs },
-  )
+  let written: Written
+  try {
+    written = await build({ path, bytes: readFileSync(path) }, pairs)
+  } catch (e) {
+    return fail((e as Error).message)
+  }
   mkdirSync(out, { recursive: true })
-  for (const f of readdirSync(out)) if (f.endsWith('.u8')) rmSync(join(out, f))
+  for (const f of readdirSync(out)) if (f.endsWith('.u8') || f === 'check.png') rmSync(join(out, f))
   for (const f of written.files) writeFileSync(join(out, f.name), f.bytes)
   writeFileSync(join(out, 'regions.json'), `${written.json}\n`)
   console.log(
-    `${out}/regions.json: ${written.files.map((f) => f.name.replace('.u8', '')).join(', ')}`,
+    `${out.replaceAll('\\', '/')}/regions.json: ${written.files.map((f) => f.name.replace('.u8', '')).join(', ')}`,
+  )
+}
+
+if (import.meta.main) {
+  const { readFileSync } = await import('node:fs')
+  await runAnalyser(
+    process.argv.slice(2),
+    'Usage: node tools/regions-from-masks.ts <image> <label>=<mask.png>... [--out regions/<name>]',
+    (image, pairs) =>
+      regionsFromMasks(
+        image,
+        pairs.map((p) => {
+          const eq = p.indexOf('=')
+          if (eq < 1) throw new Error(`"${p}" is not label=mask.png`)
+          const file = p.slice(eq + 1)
+          return { label: p.slice(0, eq), ...coverage(readFileSync(file), file) }
+        }),
+        { script: 'tools/regions-from-masks.ts' },
+        { masks: pairs },
+      ),
   )
 }

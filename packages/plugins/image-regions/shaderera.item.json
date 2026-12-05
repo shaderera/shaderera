@@ -2,7 +2,7 @@
   "name": "image-regions",
   "type": "component",
   "title": "Image regions",
-  "description": "Named regions of a photograph as frozen analysis data: each region's mask, box and centre, and the region that holds it (an eye's head). Made once by an analyser: SAM 3.1 from words, or masks a person painted",
+  "description": "Named regions of a photograph as frozen analysis data: each region's mask, box and centre, and the region that holds it (an eye's head). Made once by an analyser: SAM 3.1 from words, SlimSAM in Node from points, or masks a person painted",
   "category": "Analysis & Tracking",
   "tags": [
     "masks",
@@ -14,11 +14,23 @@
     "faces",
     "sam",
     "segment anything",
+    "slimsam",
+    "points",
     "photos",
     "analysis"
   ],
-  "version": "0.2.1",
+  "version": "0.3.0",
   "licence": "MIT",
-  "requires": { "shaderera": ">=0.1.5", "packages": { "fast-png": "8.0.0" } },
-  "files": ["src/image/regions.ts", "tools/regions-sam.py", "tools/regions-from-masks.ts"]
+  "requires": {
+    "shaderera": ">=0.1.5",
+    "packages": {
+      "fast-png": "8.0.0"
+    }
+  },
+  "files": [
+    "src/image/regions.ts",
+    "tools/regions-sam.py",
+    "tools/regions-from-masks.ts",
+    "tools/regions-points.ts"
+  ]
 }
