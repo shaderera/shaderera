@@ -138,7 +138,10 @@ TensorFlow nor PyTorch. The network is ported from TransNet V2's MIT code, so
 `analysis-web-capture`'s page clock, `tools/inpage/clock.js`, is ported from
 [reanimate](https://github.com/NiazMorshed2007/reanimate)'s `clock.js` at commit `3f7a55a` (MIT,
 Copyright (c) 2026 Niaz Morshed), with Shaderera's fixes, and carries its copyright and
-permission notice. `image-regions`' `tools/regions-points.ts` takes its approach (SlimSAM as ONNX, pinned weights)
+permission notice. `analysis-camera-motion`'s `tools/camera-motion-estimate.ts` ports the corner,
+matching, RANSAC and similarity maths of [RSMPS](https://github.com/GustafMos/rsmps)' stabiliser
+(MIT, Copyright (c) 2026 PixelArtify Studio contributors) and carries its copyright and permission
+notice. `image-regions`' `tools/regions-points.ts` takes its approach (SlimSAM as ONNX, pinned weights)
 from [RSMPS](https://github.com/GustafMos/rsmps)' AI Mask (MIT); no code is copied from it. The SAM License is not an open-source licence: `image-regions` says so,
 and the person accepts it before the weights download.
 

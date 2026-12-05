@@ -104,9 +104,12 @@ const codeProblems = (code: string): string[] => {
       if (!has(key)) wrong.push(`line ${line}: the header has no \`${key}\``)
     const file = /['"]?\bsource\b['"]?\s*:\s*\{[^}]*\bpath\b[^}]*\bbytes\b[^}]*\bsha256\b/
     const page = /['"]?\bsource\b['"]?\s*:\s*\{[^}]*\burl\b[^}]*\bdate\b[^}]*\bviewport\b/
-    // analysis-reference-tracks' writer builds a file source with its own helper.
+    // analysis-reference-tracks' writer builds a file source with its own helper, or the code
+    // takes one typed as the writer's (`source: TracksDoc['source']`), which tracksJson checks.
     const helper = /['"]?\bsource\b['"]?\s*:\s*(await\s+)?fileSource\(/
-    if (!file.test(object) && !page.test(object) && !helper.test(object))
+    const typed =
+      /\bsource\s*[,}]/.test(object) && /\bsource\s*:\s*TracksDoc\['source'\]/.test(code)
+    if (!file.test(object) && !page.test(object) && !helper.test(object) && !typed)
       wrong.push(
         `line ${line}: the header's \`source\` lacks path, bytes and sha256 (or a page's url, date and viewport), in that order`,
       )
@@ -131,6 +134,9 @@ test('the check fails on the old header and passes the shared one', () => {
     ),
     [],
   )
+  const passed = `({\n  format: 'shaderera.analysis/1', kind: 'reference-tracks', source, tool, params })`
+  assert.deepEqual(codeProblems(`const f = (source: TracksDoc['source']) => ${passed}`), [])
+  assert.match(codeProblems(`const f = (source: unknown) => ${passed}`)[0] ?? '', /lacks path/)
   const page = {
     url: 'https://example.com/',
     date: '2026-11-04T00:00:00.000Z',

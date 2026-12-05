@@ -1,0 +1,12 @@
+{
+  "caption": "Measures how the camera moved through a shot, frame by frame, and gives the path as data.",
+  "states": [
+    {
+      "id": "default",
+      "label": "Default"
+    }
+  ],
+  "default": "default",
+  "audio": false,
+  "poster": 1.6
+}
