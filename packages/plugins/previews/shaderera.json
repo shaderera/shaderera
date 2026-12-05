@@ -12,6 +12,7 @@
         "title": "Plugin",
         "type": "string",
         "enum": [
+          "analysis-camera-motion",
           "analysis-reference-tracks",
           "analysis-web-capture",
           "asset-provenance",
@@ -77,6 +78,13 @@
     }
   },
   "variants": {
+    "analysis-camera-motion": {
+      "label": "analysis-camera-motion",
+      "params": {
+        "item": "analysis-camera-motion",
+        "state": "default"
+      }
+    },
     "analysis-reference-tracks": {
       "label": "analysis-reference-tracks",
       "params": {

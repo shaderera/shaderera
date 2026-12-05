@@ -1,0 +1,28 @@
+{
+  "name": "analysis-camera-motion",
+  "type": "component",
+  "title": "Camera motion",
+  "description": "A shot's camera motion measured once from a video file, as reference tracks: the camera's centre, turn and zoom at every frame in the first frame's pixels, with the confidence of each step, found by corner matching and RANSAC with no model. What the film does with it (steady the shot, put a shake back, pin a graphic, drift a CG camera with the plate) is its own code",
+  "category": "Analysis & Tracking",
+  "tags": [
+    "camera",
+    "camera motion",
+    "stabilize",
+    "stabilise",
+    "steady",
+    "handheld",
+    "footage",
+    "match move",
+    "tracking",
+    "pan",
+    "zoom",
+    "analysis"
+  ],
+  "version": "0.1.0",
+  "licence": "MIT",
+  "requires": {
+    "shaderera": ">=0.1.5",
+    "items": { "analysis-reference-tracks": "^0.2.0" }
+  },
+  "files": ["tools/camera-motion.ts", "tools/camera-motion-estimate.ts", "src/camera/smooth.ts"]
+}
