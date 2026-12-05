@@ -1,0 +1,12 @@
+{
+  "caption": "Fills a masked area of a picture smoothly from the pixels around it, leaving the rest untouched.",
+  "states": [
+    {
+      "id": "default",
+      "label": "Default"
+    }
+  ],
+  "default": "default",
+  "audio": false,
+  "poster": 0.9
+}

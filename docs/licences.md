@@ -142,7 +142,9 @@ permission notice. `analysis-camera-motion`'s `tools/camera-motion-estimate.ts` 
 matching, RANSAC and similarity maths of [RSMPS](https://github.com/GustafMos/rsmps)' stabiliser
 (MIT, Copyright (c) 2026 PixelArtify Studio contributors) and carries its copyright and permission
 notice. `image-optical-flow`'s `src/image/optical-flow.wgsl.ts` ports the pyramidal Lucas-Kanade solver
-of RSMPS' optical flow (the same licence) and carries its notice. `image-regions`' `tools/regions-points.ts` takes its approach (SlimSAM as ONNX, pinned weights)
+of RSMPS' optical flow (the same licence) and carries its notice. `image-fill-holes`'
+`src/image/fill-holes.wgsl.ts` ports RSMPS' push-pull hole filling (the same licence) and carries
+its notice. `image-regions`' `tools/regions-points.ts` takes its approach (SlimSAM as ONNX, pinned weights)
 from [RSMPS](https://github.com/GustafMos/rsmps)' AI Mask (MIT); no code is copied from it. The SAM License is not an open-source licence: `image-regions` says so,
 and the person accepts it before the weights download.
 
