@@ -36,7 +36,7 @@ const open: Open = async (host) => {
       return {
         item,
         state,
-        preview: preview.inspect?.(t) ?? null,
+        preview: (await preview.inspect?.(t)) ?? null,
         caption: caption.runs(status(t)),
       }
     },
