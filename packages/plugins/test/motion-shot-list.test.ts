@@ -3,14 +3,20 @@
 // examples compiled and run as written.
 
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { pathToFileURL } from 'node:url'
 import type { Footage, Io } from '@shaderera/core'
-import ts from 'typescript'
 
 const plugins = join(import.meta.dirname, '..')
+const tsPackage = createRequire(import.meta.url).resolve('typescript/package.json')
+const tscBin = join(
+  dirname(tsPackage),
+  (JSON.parse(readFileSync(tsPackage, 'utf8')) as { bin: { tsc: string } }).bin.tsc,
+)
 const project = join(plugins, 'out', 'motion-shot-list')
 rmSync(project, { recursive: true, force: true })
 const label = JSON.parse(
@@ -185,20 +191,17 @@ test("the README's examples typecheck, and run as written", async () => {
       '',
     ].join('\n'),
   )
-  const config = ts.getParsedCommandLineOfConfigFile(
-    join(plugins, 'tsconfig.json'),
-    {},
-    {
-      ...ts.sys,
-      onUnRecoverableConfigFileDiagnostic: () => {},
-    },
+  // The plugins' compiler options on this one file, through tsc (TypeScript 7 has no JS API).
+  const config = join(project, 'tsconfig.readme.json')
+  writeFileSync(
+    config,
+    JSON.stringify({ extends: join(plugins, 'tsconfig.json'), files: [file], include: [] }),
   )
-  assert.ok(config)
-  const program = ts.createProgram([file], config.options)
-  const errors = ts
-    .getPreEmitDiagnostics(program)
-    .map((d) => ts.flattenDiagnosticMessageText(d.messageText, '\n'))
-  assert.deepEqual(errors, [])
+  const tsc = spawnSync(process.execPath, [tscBin, '--noEmit', '--pretty', 'false', '-p', config], {
+    encoding: 'utf8',
+  })
+  assert.equal(tsc.stdout, '')
+  assert.equal(tsc.status, 0)
 
   // 25 fps footage of 100 frames: at 3 s, sea's source frame is (4 + 1.5) × 25 = 137, clamped.
   const asked: number[] = []

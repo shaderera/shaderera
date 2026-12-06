@@ -88,7 +88,7 @@ under MPL-2.0.
 
 ## Development only
 
-Not shipped and not bundled: typescript 6.0.3 (Apache-2.0), @biomejs/biome 2.6.10 (MIT OR
+Not shipped and not bundled: typescript 7.0.2 (Apache-2.0), @biomejs/biome 2.6.10 (MIT OR
 Apache-2.0), @types/* (MIT), vite 8.4.1 (MIT) as the workspace's build tool.
 
 ## Test fixtures

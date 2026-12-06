@@ -269,13 +269,13 @@ The card starts 0.2 s after the reference; the dot is in step.
 
 ```
 $ shaderera check --samples 5
-✓ types: no errors (TypeScript 6.0.3)
+✓ types: no errors (TypeScript 7.0.2)
 ✓ deterministic: 5 timestamps, two orders, inspect + pixels (49.0 ms/frame)
   preview vs final: mean 0.000, max 0 over 3 t
 ```
 
-First, once, the project's types: its own `typescript` on its own `tsconfig.json`, with no emit,
-as `tsc --noEmit` would (about 1 s on a new project). Each type error is printed with its file and
+First, once, the project's types: its own `typescript`'s `tsc --noEmit` on its own `tsconfig.json`
+(TypeScript 6 or 7; about 1 s on a new project). Each type error is printed with its file and
 line and is a `type` finding (`error`, with `file`, `line` and `column`); the frames are still
 checked. A project with no `typescript` or no `tsconfig.json` gets one `info` line saying its
 types were not checked.
