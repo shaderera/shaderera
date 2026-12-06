@@ -74,7 +74,7 @@ the folder is an error; anything merely unusual is a warning.
 | `licence` | yes | an SPDX id: `MIT`, `OFL-1.1` |
 | `requires.shaderera` | no | a range of the `shaderera` package: `">=0.1.0"`; `add` warns outside it |
 | `requires.items` | no | components, presets or media copied in with it, by name and range: `{ "text-scramble": "^0.3.0" }` |
-| `requires.packages` | no | npm packages the copied code imports, installed unless the project has them: `{ "three": "0.186.1" }` |
+| `requires.packages` | no | npm packages the copied code imports, installed unless the project has them: `{ "three": "0.187.0" }` |
 | `requires.extensions` | no | package plugins it needs, installed and recorded in the project's label |
 | `files` | for copied types | paths relative to the folder, copied to the same paths in the project. A folder is copied whole. No absolute paths, no `..` |
 | `source` | for media | where it came from: `{ "origin": "https://github.com/IBM/plex" }`. Generated media adds `generator` and that generator's `terms` |
@@ -208,7 +208,7 @@ Under 1.0 any minor may break. A fix is `0.1.0` → `0.1.1`; a change that break
 
 The ranges in `requires` are npm's: `1.2.3`, `>=0.1.0`, `<2`, `^0.1.0`, `~0.1.2`, `1.x`, `*`, and
 alternatives joined with `||`. Pin npm packages a plugin is tested against exactly
-(`"three": "0.186.1"`), and require other plugins by caret (`"text-scramble": "^0.3.0"`).
+(`"three": "0.187.0"`), and require other plugins by caret (`"text-scramble": "^0.3.0"`).
 
 ## Testing locally
 

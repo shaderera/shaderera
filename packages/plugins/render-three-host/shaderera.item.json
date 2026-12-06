@@ -15,12 +15,12 @@
     "deterministic",
     "node"
   ],
-  "version": "0.1.2",
+  "version": "0.1.3",
   "licence": "MIT",
   "requires": {
     "packages": {
-      "three": "0.186.1",
-      "@types/three": "0.186.0"
+      "three": "0.187.0",
+      "@types/three": "0.187.0"
     }
   },
   "files": ["src/three/host.ts"]

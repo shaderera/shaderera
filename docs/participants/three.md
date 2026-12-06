@@ -6,8 +6,8 @@ and are read back as RGBA bytes, so one code path runs in the browser Worker and
 ## Dependencies
 
 ```json
-"dependencies": { "@shaderera/core": "...", "three": "0.186.1" },
-"devDependencies": { "shaderera": "...", "vite": "8.3.5", "webgpu": "0.6.2" }
+"dependencies": { "@shaderera/core": "...", "three": "0.187.0" },
+"devDependencies": { "shaderera": "...", "vite": "8.4.1", "webgpu": "0.6.2" }
 ```
 
 `webgpu` (Dawn) is what gives Node a `host.gpu`; see [webgpu.md](webgpu.md). Without it, throw
@@ -154,7 +154,7 @@ const frameClock = (renderer: THREE.WebGPURenderer) => {
 // after `await renderer.init()`: const advance = frameClock(renderer); advance(t) before rendering
 ```
 
-It reaches into three's internals (three 0.186.1); re-check it when upgrading three.
+It reaches into three's internals (three 0.187.0); re-check it when upgrading three.
 
 ### Output encoding into a render target
 

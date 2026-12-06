@@ -16,8 +16,8 @@
     "typography",
     "geometry"
   ],
-  "version": "0.1.0",
+  "version": "0.1.1",
   "licence": "MIT",
-  "requires": { "packages": { "opentype.js": "2.0.0", "earcut": "3.2.3" } },
+  "requires": { "packages": { "opentype.js": "2.0.0", "earcut": "3.2.4" } },
   "files": ["src/type/outlines.ts", "src/type/opentype.d.ts"]
 }

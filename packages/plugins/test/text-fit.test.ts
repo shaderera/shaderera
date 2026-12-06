@@ -38,12 +38,14 @@ const tens = () => ({ font: '', measureText: (s: string) => ({ width: s.length *
 
 test('text-fit: fitWidth and fitSize give what they gave in text-kinetic', () => {
   const ctx = real()
-  // Measured with text-kinetic 0.1.0's fitWidth, before the move.
-  assert.equal(fitWidth(ctx, '"Plex Bold"', 'GLITCH', 400), 111.11111111111111)
-  assert.equal(fitWidth(ctx, '"Plex Bold"', 'BEAT GRID', 1000), 185.1851851851852)
-  assert.equal(fitWidth(ctx, '"Plex Sans"', 'Wallpaper', 640), 140.2278721645114)
+  // Measured with text-kinetic 0.1.0's fitWidth, before the move. Skia's measurement moves in the
+  // sixth digit between @napi-rs/canvas releases, so a thousandth of a pixel is the same size.
+  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) < 1e-3, `${a} is not ${b}`)
+  near(fitWidth(ctx, '"Plex Bold"', 'GLITCH', 400), 111.11111111111111)
+  near(fitWidth(ctx, '"Plex Bold"', 'BEAT GRID', 1000), 185.1851851851852)
+  near(fitWidth(ctx, '"Plex Sans"', 'Wallpaper', 640), 140.2278721645114)
   assert.equal(fitSize(ctx, '"Plex Sans"', 'Wallpaper', 80, 640), 80)
-  assert.equal(fitSize(ctx, '"Plex Sans"', 'Wallpaper', 500, 640), 140.2278721645114)
+  near(fitSize(ctx, '"Plex Sans"', 'Wallpaper', 500, 640), 140.2278721645114)
   // It sets the font only to measure.
   ctx.font = '12px "Plex Sans"'
   fitWidth(ctx, '"Plex Bold"', 'GLITCH', 400)
