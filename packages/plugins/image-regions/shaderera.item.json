@@ -19,7 +19,7 @@
     "photos",
     "analysis"
   ],
-  "version": "0.3.0",
+  "version": "0.3.1",
   "licence": "MIT",
   "requires": {
     "shaderera": ">=0.1.5",
