@@ -38,11 +38,11 @@
     "@napi-rs/canvas": "1.2.1",
     "@shaderera/core": "workspace:*",
     "comlink": "4.4.2",
-    "diff": "8.0.4",
+    "diff": "9.0.0",
     "magic-string": "1.4.5",
     "mediabunny": "1.66.5",
     "minisearch": "7.2.0",
-    "oxc-parser": "0.153.0",
+    "oxc-parser": "0.161.0",
     "wgpu-matrix": "3.4.2"
   },
   "peerDependencies": {
