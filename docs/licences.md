@@ -24,18 +24,18 @@ binding is built on Skia (BSD-3-Clause).
 
 Besides `@shaderera/core` 0.1.5 (MIT):
 
-- **MIT:** @hono/node-server 2.1.5, @jridgewell/sourcemap-codec 1.6.0, @modelcontextprotocol/sdk
-  1.32.1, @napi-rs/canvas-win32-x64-msvc 1.0.10, @napi-rs/canvas 1.0.10,
+- **MIT:** @hono/node-server 2.1.11, @jridgewell/sourcemap-codec 1.6.0, @modelcontextprotocol/sdk
+  1.32.2, @napi-rs/canvas-win32-x64-msvc 1.2.1, @napi-rs/canvas 1.2.1,
   @oxc-parser/binding-win32-x64-msvc 0.153.0, @oxc-project/types 0.153.0, accepts 2.0.0, ajv-formats
-  3.0.1, ajv 8.20.0, body-parser 2.3.0, bytes 3.1.2, call-bind-apply-helpers 1.0.2, call-bound
+  3.0.1, ajv 8.20.0, body-parser 2.4.0, bytes 3.1.2, call-bind-apply-helpers 1.0.2, call-bound
   1.0.4, content-disposition 2.0.1, content-type 1.0.5, content-type 2.1.0, cookie-signature 1.2.2,
-  cookie 0.7.2, cors 2.8.6, cross-spawn 7.0.6, debug 4.4.3, depd 2.0.0, dunder-proto 1.0.1, ee-first
+  cookie 0.7.2, cors 2.8.6, cross-spawn 7.1.2, debug 4.4.3, depd 2.0.0, dunder-proto 1.0.1, ee-first
   1.1.1, encodeurl 2.0.0, es-define-property 1.0.1, es-errors 1.3.0, es-object-atoms 1.1.2,
   escape-html 1.0.3, etag 1.8.1, eventsource-parser 3.1.1, eventsource 3.0.7, express-rate-limit
   8.7.1, express 5.3.0, fast-deep-equal 3.1.3, finalhandler 2.1.1, forwarded 0.2.0, fresh 2.0.0,
   function-bind 1.1.2, get-intrinsic 1.3.0, get-proto 1.0.1, gopd 1.2.0, has-symbols 1.1.0, hasown
-  2.0.4, hono 4.13.13, http-errors 2.0.1, iconv-lite 0.7.3, ip-address 10.7.4, ipaddr.js 1.9.1,
-  is-promise 4.0.0, jose 6.2.12, json-schema-traverse 1.0.0, magic-string 1.4.3, math-intrinsics
+  2.0.4, hono 4.13.23, http-errors 2.0.1, iconv-lite 0.7.3, ip-address 10.7.4, ipaddr.js 1.9.1,
+  is-promise 4.0.0, jose 6.2.12, json-schema-traverse 1.0.0, magic-string 1.4.5, math-intrinsics
   1.1.0, media-typer 1.1.1, merge-descriptors 2.0.0, mime-db 1.54.0, mime-types 3.0.2, minisearch
   7.2.0, ms 2.1.3, negotiator 1.1.0, object-assign 4.1.1, object-inspect 1.13.4, on-finished 2.4.1,
   oxc-parser 0.153.0, parseurl 1.3.3, path-key 3.1.1, path-to-regexp 8.4.2, pkce-challenge 5.0.1,
@@ -44,9 +44,9 @@ Besides `@shaderera/core` 0.1.5 (MIT):
   side-channel-list 1.0.1, side-channel-map 1.0.1, side-channel-weakmap 1.0.2, side-channel 1.1.1,
   statuses 2.0.2, toidentifier 1.0.1, type-is 2.1.0, unpipe 1.0.0, vary 1.1.2, wgpu-matrix 3.4.2,
   zod 4.6.7.
-- **BSD-3-Clause:** @webgpu/types 0.1.74, diff 8.0.4, fast-uri 3.1.8, qs 6.16.1.
+- **BSD-3-Clause:** @webgpu/types 0.1.74, diff 8.0.4, fast-uri 3.1.9, qs 6.17.1.
 - **Apache-2.0:** comlink 4.4.2.
-- **MPL-2.0**, new in 0.1.5: mediabunny 1.61.1 (with `@types/dom-webcodecs` 0.1.13 and
+- **MPL-2.0**, new in 0.1.5: mediabunny 1.66.5 (with `@types/dom-webcodecs` 0.1.13 and
   `@types/dom-mediacapture-transform` 0.1.12, MIT, types only). It decodes video in a web
   player's worker ([below](#the-web-player)). It adds 10.9 MB unpacked (290 files) to an install.
 - **ISC:** inherits 2.0.4, isexe 2.0.0, once 1.4.0, setprototypeof 1.2.0, which 2.0.2, wrappy
@@ -64,7 +64,7 @@ The agent skills (`shaderera`, `shaderera-plugins`) and the Claude Code plugin a
 | What | Licence |
 |---|---|
 | the runner (`shaderera`) and `@shaderera/core` 0.1.5 | MIT |
-| mediabunny 1.61.1, unmodified | MPL-2.0 |
+| mediabunny 1.66.5, unmodified | MPL-2.0 |
 | comlink 4.4.2 | Apache-2.0 |
 | `io.image`'s decoder, compiled to WASM: zune-png 0.5.2, zune-jpeg 0.5.15, zune-core 0.5.3, zune-inflate 0.2.54 | MIT OR Apache-2.0 OR Zlib, used under MIT |
 | simd-adler32 0.3.10, in the same WASM | MIT |
@@ -88,31 +88,31 @@ under MPL-2.0.
 
 ## Development only
 
-Not shipped and not bundled: typescript 6.0.3 (Apache-2.0), @biomejs/biome 2.5.14 (MIT OR
-Apache-2.0), @types/* (MIT), vite 8.3.5 (MIT) as the workspace's build tool.
+Not shipped and not bundled: typescript 6.0.3 (Apache-2.0), @biomejs/biome 2.6.10 (MIT OR
+Apache-2.0), @types/* (MIT), vite 8.4.1 (MIT) as the workspace's build tool.
 
 ## Test fixtures
 
 The fixtures in `apps/cli` are not published (`files` leaves out `dist/**/fixtures`). They install
-`three` 0.186.1 (MIT), `webgpu` 0.6.2 (MIT; Dawn BSD-3-Clause) and `@napi-rs/canvas` 1.0.10 (MIT),
+`three` 0.187.0 (MIT), `webgpu` 0.6.2 (MIT; Dawn BSD-3-Clause) and `@napi-rs/canvas` 1.2.1 (MIT),
 and carry Noto Sans and Noto Sans Thai (SIL OFL 1.1, `OFL.txt` beside the fonts).
 
 `analysis-web-capture`'s slow tests bundle real animation libraries into fixture pages, as
 devDependencies of `packages/plugins` that are neither vendored nor shipped: `gsap` 3.15.1
 (GSAP's standard "no charge" licence), `motion` 12.43.0 (MIT), `@react-spring/web` 9.7.5 (MIT),
-`react` and `react-dom` 18.3.1 (MIT), bundled by `esbuild` 0.28.1 (MIT).
+`react` and `react-dom` 18.3.1 (MIT), bundled by `esbuild` 0.28.2 (MIT).
 
 ## Plugins
 
 The official plugins in `packages/plugins/` are MIT code, written for Shaderera; `add` copies them
 into a project, where they are the project's own. Some declare npm packages the copied code
-imports (`requires.packages`): `three` 0.186.1 (MIT), `fast-png` 8.0.0 (MIT), `jpeg-js` 0.4.4
-(BSD-3-Clause), `@types/three` 0.186.0 (MIT), `opentype.js` 2.0.0 (MIT), `earcut` 3.2.3 (ISC),
-`@napi-rs/canvas` 1.0.10 (MIT), `@huggingface/transformers` 4.3.1 (Apache-2.0).
+imports (`requires.packages`): `three` 0.187.0 (MIT), `fast-png` 8.0.0 (MIT), `jpeg-js` 0.4.4
+(BSD-3-Clause), `@types/three` 0.187.0 (MIT), `opentype.js` 2.0.0 (MIT), `earcut` 3.2.4 (ISC),
+`@napi-rs/canvas` 1.2.1 (MIT), `@huggingface/transformers` 4.3.2 (Apache-2.0).
 
 `@huggingface/transformers` (`audio-listen`, and `image-regions`' point analyser when the person installs it) brings `onnxruntime-node` 1.30.0 (MIT) and `sharp`
-0.35.5 (Apache-2.0) into the project that adds it. `sharp`'s prebuilt binary
-(`@img/sharp-win32-x64` 0.35.5) carries libvips under LGPL-3.0-or-later, as a separate shared
+0.35.6 (Apache-2.0) into the project that adds it. `sharp`'s prebuilt binary
+(`@img/sharp-win32-x64` 0.35.6) carries libvips under LGPL-3.0-or-later, as a separate shared
 library. None of Shaderera's packages depends on it. The rest of its tree is MIT, Apache-2.0,
 BSD-3-Clause (protobufjs, global-agent), ISC, 0BSD (tslib) and `MIT OR CC0-1.0`.
 
@@ -128,7 +128,7 @@ in a Shaderera package or a plugin.
 | `review-shots` | Python: PySceneDetect 0.7 (BSD-3-Clause), OpenCV (Apache-2.0), numpy (BSD-3-Clause) | TransNet V2's weights (MIT, Copyright (c) 2020 Tomáš Souček), 30 MB from `github.com/soCzech/TransNetV2` at commit `85cef72`, checked by sha256 |
 | `review-picture-reuse` | Python: OpenCV (Apache-2.0), numpy (BSD-3-Clause) | none |
 | `image-regions` (`regions-sam.py`) | Python: Meta's `sam3` (SAM License), PyTorch (BSD-3-Clause), einops (MIT), pycocotools (BSD-2-Clause), psutil (BSD-3-Clause), on Windows triton-windows (MIT) | SAM 3.1's weights (Meta's SAM License, accepted on Hugging Face), 3.3 GB |
-| `image-regions` (`regions-points.ts`) | `@huggingface/transformers` 4.3.1 in the project (Apache-2.0) | SlimSAM-77, `Xenova/slimsam-77-uniform` at revision `5850ab4` (ONNX of `nielsr/slimsam-77-uniform`, Apache-2.0), about 40 MB, checked by sha256 |
+| `image-regions` (`regions-points.ts`) | `@huggingface/transformers` 4.3.2 in the project (Apache-2.0) | SlimSAM-77, `Xenova/slimsam-77-uniform` at revision `5850ab4` (ONNX of `nielsr/slimsam-77-uniform`, Apache-2.0), about 40 MB, checked by sha256 |
 | `audio-listen` | ffmpeg | CLAP, `Xenova/larger_clap_general` at revision `d78c399` (ONNX of `laion/larger_clap_general`, Apache-2.0), about 780 MB |
 | `audio-voice-repace` | ffmpeg; `--tempo` needs one built with librubberband (GPL-2.0-or-later) | none |
 

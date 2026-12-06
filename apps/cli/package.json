@@ -34,13 +34,13 @@
     "build:wasm": "node scripts/image-wasm.ts"
   },
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.32.1",
-    "@napi-rs/canvas": "1.0.10",
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@napi-rs/canvas": "1.2.1",
     "@shaderera/core": "workspace:*",
     "comlink": "4.4.2",
     "diff": "8.0.4",
-    "magic-string": "1.4.3",
-    "mediabunny": "1.61.1",
+    "magic-string": "1.4.5",
+    "mediabunny": "1.66.5",
     "minisearch": "7.2.0",
     "oxc-parser": "0.153.0",
     "wgpu-matrix": "3.4.2"
@@ -51,6 +51,6 @@
   "devDependencies": {
     "fast-png": "8.0.0",
     "jpeg-js": "0.4.4",
-    "vite": "8.3.5"
+    "vite": "8.4.1"
   }
 }

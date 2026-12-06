@@ -9,15 +9,15 @@
     "test:all": "node --test \"test/*.test.ts\" \"test/*.it.ts\""
   },
   "devDependencies": {
-    "@huggingface/transformers": "4.3.1",
-    "@napi-rs/canvas": "1.0.10",
+    "@huggingface/transformers": "4.3.2",
+    "@napi-rs/canvas": "1.2.1",
     "@react-spring/web": "9.7.5",
     "@shaderera/core": "workspace:*",
     "@types/node": "24.13.6",
-    "@types/three": "0.186.0",
+    "@types/three": "0.187.0",
     "@webgpu/types": "0.1.74",
-    "earcut": "3.2.3",
-    "esbuild": "0.28.1",
+    "earcut": "3.2.4",
+    "esbuild": "0.28.2",
     "fast-png": "8.0.0",
     "gsap": "3.15.1",
     "jpeg-js": "0.4.4",
@@ -25,7 +25,7 @@
     "opentype.js": "2.0.0",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "three": "0.186.1",
+    "three": "0.187.0",
     "typescript": "6.0.3",
     "webgpu": "0.6.2"
   }

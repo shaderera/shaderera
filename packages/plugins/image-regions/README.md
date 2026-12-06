@@ -62,7 +62,7 @@ yourself, or use SAM 3.1.
   what it touches). Without a size it keeps the one it rates best, often the largest; `@small`,
   `@medium` or `@large` picks by area (`face@medium=…`). Look at `check.png`, which tints each region
   over the image, and add points or change the size until each label holds what you meant.
-- Needs `npm i @huggingface/transformers@4.3.1` in the project (only this analyser uses it, so the
+- Needs `npm i @huggingface/transformers@4.3.2` in the project (only this analyser uses it, so the
   plugin does not install it). The weights, about 40 MB, are fetched once into
   `~/.shaderera/models`, pinned to one revision, and refused if their sha256 differs.
 - About 2 s to read an image and a fraction of a second a region on a desktop CPU, after the model

@@ -28,7 +28,7 @@ It closes the traps of three in a frame-by-frame renderer: three's node clock ru
 requestAnimationFrame and adds the wall-clock time between renders (stopped here; set to t),
 WebGPURenderer does not tone-map or sRGB-encode into a target (an output pass does), and MSAA with
 blending is not deterministic on Dawn/D3D12 (`samples` 0 by default). The frame goes to the host as
-a GPU texture with no copy; `output: 'bytes'` reads it back instead. Installs `three` 0.186.1.
+a GPU texture with no copy; `output: 'bytes'` reads it back instead. Installs `three` 0.187.0.
 
 Edges step without MSAA. `samples: 4` smooths them when nothing in the scene blends: opaque
 materials only (no `transparent`, alpha-mapped cards or reflections). Run `shaderera check` after

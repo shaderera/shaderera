@@ -11,7 +11,7 @@
   },
   "devDependencies": {
     "shaderera": "workspace:*",
-    "vite": "8.3.5",
+    "vite": "8.4.1",
     "webgpu": "0.6.2"
   }
 }

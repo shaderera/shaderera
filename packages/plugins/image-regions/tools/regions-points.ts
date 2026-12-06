@@ -10,7 +10,7 @@
 // applied). `+x,y` is a point on the region (the first point's + may be left out), `-x,y` a point
 // that is not.
 //
-// Needs `npm i @huggingface/transformers@4.3.1` in the project (not installed with the plugin:
+// Needs `npm i @huggingface/transformers@4.3.2` in the project (not installed with the plugin:
 // only this analyser uses it). The weights (about 40 MB) are fetched once into ~/.shaderera/models,
 // pinned to one revision, and refused if their sha256 differs.
 //
@@ -216,7 +216,7 @@ export const slimSam = async (): Promise<Segmenter> => {
     t = (await import(TRANSFORMERS)) as Transformers
   } catch {
     throw new Error(
-      `This analyser needs transformers.js in the project: npm i ${TRANSFORMERS}@4.3.1`,
+      `This analyser needs transformers.js in the project: npm i ${TRANSFORMERS}@4.3.2`,
     )
   }
   t.env.cacheDir = join(homedir(), '.shaderera', 'models')
