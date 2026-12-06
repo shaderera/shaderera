@@ -304,10 +304,24 @@ export const videoReader = (
     },
     /**
      * Ends the decoder and its thread: the reader is not used again. Never fails: a thread that
-     * dies before it answers is gone all the same (and a host's exit awaits nothing of it).
+     * dies before it answers is gone all the same (and a host's exit awaits nothing of it). One
+     * that does not answer in 5 s is stopped with a warning, so a render always exits (#799).
      */
     dispose: async () => {
-      if (!dead) await ask({ type: 'close' }).catch(() => {})
+      if (!dead) {
+        let late: ReturnType<typeof setTimeout> | undefined
+        const answered = await Promise.race([
+          ask({ type: 'close' }).then(
+            () => true,
+            () => true,
+          ),
+          new Promise<false>((done) => {
+            late = setTimeout(() => done(false), 5000)
+          }),
+        ])
+        clearTimeout(late)
+        if (!answered) console.warn(`! The decoder of ${file} did not close in 5 s: stopped it.`)
+      }
       await worker.terminate()
     },
     /** Why the thread is gone, once it is: the reader is then of no use. */

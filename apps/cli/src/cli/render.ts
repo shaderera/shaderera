@@ -853,12 +853,15 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   const extra = opened.extra.map(retrying)
   const hosts = [child, ...extra] as const
   const interrupt = () => stop.abort(new Error('Interrupted: the output was left as it was.'))
-  // `render --stop` in the project stops a video render or a chunk as Ctrl-C does.
+  // `render --stop` in the project stops a video render or a chunk as Ctrl-C does. Its file goes
+  // last, so a render still closing its hosts can be stopped too: then it exits at once (#799).
   let unlisten: (() => void) | undefined
+  let closing = false
   const listen = async () => {
-    unlisten = await stoppable(root, () =>
-      stop.abort(new Error('Stopped by render --stop: the output was left as it was.')),
-    )
+    unlisten = await stoppable(root, () => {
+      if (closing) process.exit(process.exitCode ?? 1)
+      stop.abort(new Error('Stopped by render --stop: the output was left as it was.'))
+    })
   }
   // A terminal, or a reader that asks (--progress), gets the line at every frame; a pipe (a
   // background run, --json) one line every 10 s, so a log of a long render says how far it is.
@@ -1028,11 +1031,15 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   } finally {
     process.off('SIGINT', interrupt)
     process.off('SIGTERM', interrupt)
-    unlisten?.()
-    await Promise.all(extra.map((h) => h.close()))
-    await child.close()
-    // The job's frozen copy goes once its hosts closed, unless another render uses it.
-    if (job) releaseFrozen(root, job.revision)
+    closing = true
+    try {
+      await Promise.all(extra.map((h) => h.close()))
+      await child.close()
+      // The job's frozen copy goes once its hosts closed, unless another render uses it.
+      if (job) releaseFrozen(root, job.revision)
+    } finally {
+      unlisten?.()
+    }
   }
 }
 

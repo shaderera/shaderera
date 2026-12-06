@@ -235,6 +235,27 @@ test('a decoder thread that dies while it is disposed fails nothing, and leaves 
   }
 })
 
+test('a decoder thread that never answers its close is stopped, and the dispose ends (#799)', {
+  skip: !ffmpeg && 'no ffmpeg',
+  timeout: 30_000,
+}, async () => {
+  const silent = new URL('./fixtures/silent-video-worker.ts', import.meta.url)
+  const v = videoReader(join(clip(), 'v.mp4'), undefined, undefined, silent)
+  await v.frame(0)
+  const warned: string[] = []
+  const warn = console.warn
+  console.warn = (m: string) => warned.push(m)
+  try {
+    const start = performance.now()
+    await v.dispose()
+    assert.ok(performance.now() - start < 15_000)
+  } finally {
+    console.warn = warn
+  }
+  assert.match(String(v.dead), /has stopped/)
+  assert.match(warned.join(' '), /did not close in 5 s/)
+})
+
 const key = (c: string) => c.repeat(64)
 const bytes = (n: number, fill: number) => new Uint8Array(n).fill(fill)
 
