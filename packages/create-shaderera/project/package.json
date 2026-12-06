@@ -15,7 +15,7 @@
   "devDependencies": {
     "@webgpu/types": "0.1.74",
     "shaderera": "workspace:*",
-    "typescript": "6.0.3",
+    "typescript": "7.0.2",
     "vite": "8.4.1",
     "webgpu": "0.6.2"
   }

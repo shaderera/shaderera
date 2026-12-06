@@ -1,6 +1,7 @@
-import { existsSync } from 'node:fs'
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
-import { join, relative, sep } from 'node:path'
+import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { DeterminismReport, Manifest } from '@shaderera/core'
 import { checkDeterminism, diffPixels, frameAt } from '@shaderera/core'
 import { type LightLevels, type SeekStats, sampleTimes } from '@shaderera/core/host'
@@ -163,45 +164,59 @@ export const footageNotes = (root: string, deep: typeof deepFootage = deepFootag
   })
 
 /**
- * The project's type errors: its own `typescript` on its own tsconfig.json, with no emit, each a
- * `type` finding with its file and line. Undefined when the project has no `typescript` it can
- * import or no tsconfig.json: nothing was checked.
+ * The project's type errors: its own `tsc` on its own tsconfig.json, with no emit, each a `type`
+ * finding with its file and line. The compiler runs as a command, not through its JS API, which
+ * TypeScript 7 no longer has. Undefined when the project has no `typescript` it can import or no
+ * tsconfig.json: nothing was checked.
  */
 export const typeErrors = (root: string): { version: string; errors: Finding[] } | undefined => {
   const config = join(root, 'tsconfig.json')
   if (!existsSync(config)) return undefined
-  let ts: typeof import('typescript')
+  let pkg: string
   try {
-    ts = createRequire(join(root, 'package.json'))('typescript')
+    pkg = createRequire(join(root, 'package.json')).resolve('typescript/package.json')
   } catch {
     return undefined
   }
-  const read = ts.readConfigFile(config, ts.sys.readFile)
-  // Named, so `types` resolve from the project, not from the working directory.
-  const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, ts.sys, root, undefined, config)
-  const program = ts.createProgram({
-    rootNames: parsed.fileNames,
-    options: { ...parsed.options, noEmit: true },
-  })
-  const diagnostics = [
-    ...(read.error ? [read.error] : []),
-    ...parsed.errors,
-    ...ts.getPreEmitDiagnostics(program),
-  ].filter((d) => d.category === ts.DiagnosticCategory.Error)
-  const errors = diagnostics.map((d): Finding => {
-    const message = `TS${d.code}: ${ts.flattenDiagnosticMessageText(d.messageText, ' ')}`
-    if (!d.file || d.start === undefined) return { code: 'type', severity: 'error', message }
-    const at = d.file.getLineAndCharacterOfPosition(d.start)
-    return {
+  const { version, bin } = JSON.parse(readFileSync(pkg, 'utf8')) as {
+    version: string
+    bin: { tsc: string }
+  }
+  const tsc = spawnSync(
+    process.execPath,
+    [join(dirname(pkg), bin.tsc), '--noEmit', '--pretty', 'false', '-p', config],
+    { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 },
+  )
+  // `file(line,col): error TS2322: message` or `error TS5083: message`; a message's chain
+  // continues on indented lines.
+  const errors: Finding[] = []
+  for (const line of tsc.stdout.split(/\r?\n/)) {
+    const at = /^(.+)\((\d+),(\d+)\): error (TS\d+): (.*)$/.exec(line)
+    const global = /^error (TS\d+): (.*)$/.exec(line)
+    if (at) {
+      const [, file = '', l = '', c = '', code, text] = at
+      errors.push({
+        code: 'type',
+        severity: 'error',
+        message: `${code}: ${text}`,
+        file: relative(root, resolve(root, file)).split(sep).join('/'),
+        line: Number(l),
+        column: Number(c),
+      })
+    } else if (global)
+      errors.push({ code: 'type', severity: 'error', message: `${global[1]}: ${global[2]}` })
+    else if (/^\s+\S/.test(line) && errors.length > 0) {
+      const last = errors.at(-1) as Finding
+      last.message += ` ${line.trim()}`
+    }
+  }
+  if (tsc.status !== 0 && errors.length === 0)
+    errors.push({
       code: 'type',
       severity: 'error',
-      message,
-      file: relative(root, d.file.fileName).split(sep).join('/'),
-      line: at.line + 1,
-      column: at.character + 1,
-    }
-  })
-  return { version: ts.version, errors }
+      message: `tsc failed: ${(tsc.stderr || tsc.stdout || String(tsc.error)).trim()}`,
+    })
+  return { version, errors }
 }
 
 /**
