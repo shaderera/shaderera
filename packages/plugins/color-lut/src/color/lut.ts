@@ -1,8 +1,8 @@
 // .cube LUTs (the Adobe and Resolve format) read into plain data and written back, and applied on
 // the CPU with the same values lut.wgsl.ts gives in a shader: tetrahedral for a 3D table, linear
-// per channel for a 1D one. readHald reads a decoded HaldCLUT image into the same LUT. The LUT's
-// input and output spaces are its author's; nothing here converts them. lutTexture puts a LUT on
-// the GPU for the WGSL.
+// per channel for a 1D one, and a 1D shaper before a 3D table when the file has both. readHald
+// reads a decoded HaldCLUT image into the same LUT. The LUT's input and output spaces are its
+// author's; nothing here converts them. lutTexture puts a LUT on the GPU for the WGSL.
 
 type Rgb = readonly [number, number, number]
 
@@ -19,6 +19,11 @@ export type Lut = {
   readonly domainMax: Rgb
   /** RGB triples as the file lists them: size³ for 3D (red fastest, then green, then blue), size for 1D. */
   readonly table: Float64Array
+  /**
+   * A 3D LUT's shaper, from a file with both LUT_1D_SIZE and LUT_3D_SIZE: a 1D LUT each channel
+   * goes through first, its output the 3D table's input. Absent on most LUTs.
+   */
+  readonly shaper?: Lut
 }
 
 const MAX_SIZE = { 1: 65536, 3: 256 } as const
@@ -36,6 +41,9 @@ export const readCube = (text: string): Lut => {
   const sizes: { 1?: number; 3?: number } = {}
   let domainMin: Rgb = [0, 0, 0]
   let domainMax: Rgb = [1, 1, 1]
+  let domainSet = false
+  // Resolve's per-table ranges, kept apart for a file with a shaper.
+  const ranges: { 1?: [number, number]; 3?: [number, number] } = {}
   const rows: number[] = []
   text.split(/\r?\n/).forEach((raw, i) => {
     const s = raw.trim()
@@ -56,24 +64,59 @@ export const readCube = (text: string): Lut => {
       if (!Number.isInteger(n) || n < 2 || n > MAX_SIZE[d])
         throw new Error(`.cube: ${key} ${rest[0]} is out of range: 2–${MAX_SIZE[d]}`)
       sizes[d] = n
-    } else if (key === 'DOMAIN_MIN') domainMin = numbers(rest, i + 1, key)
-    else if (key === 'DOMAIN_MAX') domainMax = numbers(rest, i + 1, key)
+    } else if (key === 'DOMAIN_MIN' || key === 'DOMAIN_MAX') {
+      if (key === 'DOMAIN_MIN') domainMin = numbers(rest, i + 1, key)
+      else domainMax = numbers(rest, i + 1, key)
+      domainSet = true
+    }
     // Resolve's form of the domain: one range for all three channels.
     else if (key === 'LUT_1D_INPUT_RANGE' || key === 'LUT_3D_INPUT_RANGE') {
       const [lo = Number.NaN, hi = Number.NaN] = rest.map(Number)
+      ranges[key === 'LUT_1D_INPUT_RANGE' ? 1 : 3] = [lo, hi]
       domainMin = [lo, lo, lo]
       domainMax = [hi, hi, hi]
     } else throw new Error(`.cube line ${i + 1}: ${key} is not a .cube keyword`)
   })
-  if (sizes[1] && sizes[3])
-    throw new Error('.cube: both LUT_1D_SIZE and LUT_3D_SIZE; a file with a shaper is not read')
+  const checkDomain = (lo: Rgb, hi: Rgb) => {
+    if (lo.some((v, c) => !((hi[c] ?? Number.NaN) > v)))
+      throw new Error(`.cube: DOMAIN_MAX must be above DOMAIN_MIN, per channel: ${lo} to ${hi}`)
+  }
+  // A shaper: the 1D rows first, then the 3D ones, each table in its own LUT_n_INPUT_RANGE.
+  if (sizes[1] && sizes[3]) {
+    if (domainSet)
+      throw new Error(
+        '.cube: a file with both LUT_1D_SIZE and LUT_3D_SIZE gives its ranges as LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE, not DOMAIN_MIN or DOMAIN_MAX',
+      )
+    const [n1, n3] = [sizes[1], sizes[3]]
+    if (rows.length !== (n1 + n3 ** 3) * 3)
+      throw new Error(
+        `.cube: LUT_1D_SIZE ${n1} and LUT_3D_SIZE ${n3} need ${n1} + ${n3 ** 3} rows, and the file has ${rows.length / 3}`,
+      )
+    const table = (d: 1 | 3, n: number, from: number, to: number): Lut => {
+      const [lo, hi] = ranges[d] ?? [0, 1]
+      const domain = [
+        [lo, lo, lo],
+        [hi, hi, hi],
+      ] as const
+      checkDomain(...domain)
+      return {
+        dimensions: d,
+        size: n,
+        domainMin: domain[0],
+        domainMax: domain[1],
+        table: new Float64Array(rows.slice(from, to)),
+      }
+    }
+    return {
+      ...(title === undefined ? {} : { title }),
+      ...table(3, n3, n1 * 3, rows.length),
+      shaper: table(1, n1, 0, n1 * 3),
+    }
+  }
   const dimensions = sizes[3] ? 3 : 1
   const size = sizes[dimensions]
   if (!size) throw new Error('.cube: no LUT_3D_SIZE or LUT_1D_SIZE')
-  if (domainMin.some((lo, c) => !((domainMax[c] ?? Number.NaN) > lo)))
-    throw new Error(
-      `.cube: DOMAIN_MAX must be above DOMAIN_MIN, per channel: ${domainMin} to ${domainMax}`,
-    )
+  checkDomain(domainMin, domainMax)
   const entries = dimensions === 3 ? size ** 3 : size
   if (rows.length !== entries * 3)
     throw new Error(
@@ -120,26 +163,57 @@ export const readHald = (
   return { dimensions: 3, size, domainMin: [0, 0, 0], domainMax: [1, 1, 1], table }
 }
 
-/** A LUT to .cube text, every number as JavaScript writes it, so reading it back gives the same LUT. */
+/**
+ * A LUT to .cube text, every number as JavaScript writes it, so reading it back gives the same LUT.
+ * A shaper is written first, each table's range as LUT_n_INPUT_RANGE, as Resolve writes it: one
+ * range for all three channels, so a shaper LUT whose domain differs per channel throws.
+ */
 export const writeCube = (lut: Lut): string => {
+  const rows = (t: Lut) => {
+    const out: string[] = []
+    for (let i = 0; i < t.table.length; i += 3)
+      out.push(`${t.table[i]} ${t.table[i + 1]} ${t.table[i + 2]}`)
+    return out
+  }
+  const title = lut.title === undefined ? [] : [`TITLE "${lut.title}"`]
+  const { shaper } = lut
+  if (shaper) {
+    if (lut.dimensions !== 3 || shaper.dimensions !== 1 || shaper.shaper)
+      throw new Error('writeCube: a shaper is a 1D LUT before a 3D one')
+    const range = (t: Lut) => {
+      const [lo, hi] = [t.domainMin[0], t.domainMax[0]]
+      if (t.domainMin.some((v) => v !== lo) || t.domainMax.some((v) => v !== hi))
+        throw new Error(
+          `writeCube: a .cube with a shaper has one range per table for all three channels, not ${t.domainMin} to ${t.domainMax}`,
+        )
+      return `${lo} ${hi}`
+    }
+    const head = [
+      ...title,
+      `LUT_1D_SIZE ${shaper.size}`,
+      `LUT_1D_INPUT_RANGE ${range(shaper)}`,
+      `LUT_3D_SIZE ${lut.size}`,
+      `LUT_3D_INPUT_RANGE ${range(lut)}`,
+    ]
+    return `${[...head, ...rows(shaper), ...rows(lut)].join('\n')}\n`
+  }
   const head = [
-    ...(lut.title === undefined ? [] : [`TITLE "${lut.title}"`]),
+    ...title,
     `LUT_${lut.dimensions}D_SIZE ${lut.size}`,
     `DOMAIN_MIN ${lut.domainMin.join(' ')}`,
     `DOMAIN_MAX ${lut.domainMax.join(' ')}`,
   ]
-  const rows: string[] = []
-  for (let i = 0; i < lut.table.length; i += 3)
-    rows.push(`${lut.table[i]} ${lut.table[i + 1]} ${lut.table[i + 2]}`)
-  return `${[...head, ...rows].join('\n')}\n`
+  return `${[...head, ...rows(lut)].join('\n')}\n`
 }
 
 /**
  * A colour through the LUT, in the LUT's own spaces, clamped to its domain first. 3D: tetrahedral,
  * the cell cut into six tetrahedra along its grey diagonal and the four corners of the one the
- * colour is in blended. 1D: each channel linear between the two entries either side.
+ * colour is in blended. 1D: each channel linear between the two entries either side. A shaper
+ * goes first, its output clamped to the 3D table's domain.
  */
-export const applyLut = (lut: Lut, rgb: Rgb): [number, number, number] => {
+export const applyLut = (lut: Lut, input: Rgb): [number, number, number] => {
+  const rgb = lut.shaper ? applyLut(lut.shaper, input) : input
   const n = lut.size
   const entry = (k: number, c: number) => lut.table[k * 3 + c] ?? 0
   // A channel's place on the grid: the entry at or below it, and the fraction past that one.
@@ -209,7 +283,8 @@ export const applyLut = (lut: Lut, rgb: Rgb): [number, number, number] => {
 
 /**
  * The LUT as a texture of `device` for lut.wgsl.ts: a 3D table as a size³ 3D texture, a 1D one as
- * a size × 1 2D texture; rgba32float, read with textureLoad, so no sampler.
+ * a size × 1 2D texture; rgba32float, read with textureLoad, so no sampler. A shaper is a texture
+ * of its own: `lutTexture(device, lut.shaper)`, for lut3dShaped.
  */
 export const lutTexture = (device: GPUDevice, lut: Lut): GPUTexture => {
   const n = lut.size

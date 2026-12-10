@@ -1,6 +1,7 @@
 // A LUT applied in a shader, from the texture lutTexture (lut.ts) makes: tetrahedral for a 3D
-// table, linear per channel for a 1D one. applyLut in lut.ts gives the same values on the CPU.
-// The LUT's input and output spaces are its author's; the film's shader converts around it.
+// table, linear per channel for a 1D one, and a 1D shaper then a 3D table. applyLut in lut.ts gives
+// the same values on the CPU. The LUT's input and output spaces are its author's; the film's shader
+// converts around it.
 
 export const LUT_WGSL = /* wgsl */ `
 // A colour through a 3D LUT, clamped to its domain first: tetrahedral, the cell cut into six
@@ -46,5 +47,14 @@ fn lut1d(lut: texture_2d<f32>, c: vec3f, domainMin: vec3f, domainMax: vec3f) -> 
     textureLoad(lut, vec2u(i.b + 1u, 0u), 0).b,
   );
   return mix(lo, hi, p - vec3f(i));
+}
+
+// A colour through a LUT with a shaper (a .cube with both sizes): each channel through the 1D
+// shaper, then the 3D table, each clamped to its own domain.
+fn lut3dShaped(
+  shaper: texture_2d<f32>, shaperMin: vec3f, shaperMax: vec3f,
+  lut: texture_3d<f32>, c: vec3f, domainMin: vec3f, domainMax: vec3f,
+) -> vec3f {
+  return lut3d(lut, lut1d(shaper, c, shaperMin, shaperMax), domainMin, domainMax);
 }
 `
