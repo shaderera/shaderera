@@ -3,8 +3,9 @@
 // trip; BT.1886 is gamma 2.4; the AP0 and AP1 matrices are S-2014-004's; Rec.709 to AP0 is the
 // published Bradford matrix OpenColorIO prints, and to AP1 that then AP0 to AP1; Rec.709 to
 // Rec.2020 is BT.2087's and back BT.2407's; the camera curves give their vendors' code values
-// and OpenColorIO 2.6's, and round trip; the camera gamuts are the primaries OCIO's matrices
-// imply; every gamut round trips and keeps white; and the WGSL gives the CPU's values within one
+// and OpenColorIO 2.6's, and round trip; F-Log2 and DaVinci Intermediate give the values of
+// Fujifilm's data sheet and Blackmagic's white paper; the camera gamuts are the primaries OCIO's
+// matrices imply, F-Gamut is BT.2020 and DaVinci Wide Gamut the white paper's matrices; every gamut round trips and keeps white; and the WGSL gives the CPU's values within one
 // 8-bit step, a gamut matrix from a uniform included.
 
 import assert from 'node:assert/strict'
@@ -19,12 +20,16 @@ const {
   acescctToLinear,
   bt1886ToLinear,
   clog3ToLinear,
+  davinciToLinear,
+  flog2ToLinear,
   GAMUTS,
   gamutMatrix,
   linearToAcescc,
   linearToAcescct,
   linearToBt1886,
   linearToClog3,
+  linearToDavinci,
+  linearToFlog2,
   linearToLogc3,
   linearToLogc4,
   linearToSlog3,
@@ -98,14 +103,16 @@ test('color-spaces: BT.1886 is gamma 2.4', () => {
     near(linearToBt1886(bt1886ToLinear(i / 1000)), i / 1000, `round trip ${i / 1000}`, 1e-15)
 })
 
-// The camera curves, by their FootageSpace transfer names: code value (10-bit code / 1023) to
-// linear and back.
+// The log curves, by their FootageSpace transfer names: code value (10-bit code / 1023, or
+// DaVinci Intermediate's 0–1) to linear and back.
 const cameras = {
   slog3: [slog3ToLinear, linearToSlog3],
   logc3: [logc3ToLinear, linearToLogc3],
   logc4: [logc4ToLinear, linearToLogc4],
   vlog: [vlogToLinear, linearToVlog],
   clog3: [clog3ToLinear, linearToClog3],
+  flog2: [flog2ToLinear, linearToFlog2],
+  davinci: [davinciToLinear, linearToDavinci],
 } as const
 
 test('color-spaces: the camera curves give their vendors’ code values', () => {
@@ -193,8 +200,8 @@ test('color-spaces: the camera curves give OpenColorIO 2.6’s values and round 
   // OCIO computes in float32, and its LogC3 takes ARRI's parameters to more places than ARRI's
   // EI 800 table prints (1e-5 apart at most, a thousandth of a 10-bit code coded).
   const eps = { slog3: 5e-6, logc3: 2e-5, logc4: 5e-6, vlog: 5e-6, clog3: 1e-6 }
-  for (const [name, [decode, encode]] of Object.entries(cameras)) {
-    const [toLinear, toCode] = ocio[name as keyof typeof ocio]
+  for (const [name, [toLinear, toCode]] of Object.entries(ocio)) {
+    const [decode, encode] = cameras[name as keyof typeof ocio]
     const e = eps[name as keyof typeof eps]
     codes.forEach((c, i) => {
       const want = toLinear[i] ?? Number.NaN
@@ -210,6 +217,81 @@ test('color-spaces: the camera curves give OpenColorIO 2.6’s values and round 
       near(encode(decode(v)), v, `${name} coded ${v}`, 1e-13)
     }
   }
+})
+
+test('color-spaces: F-Log2 and DaVinci Intermediate give their published values and round trip', () => {
+  const code = (v: number) => v * 1023
+  // Fujifilm, F-Log2 data sheet Ver.1.1: 0 is code 95, 18% grey 400, 90% white 570; colour-science
+  // (log_encoding_FLog2) gives grey as 0.3910072418912300.
+  near(linearToFlog2(0), 0.092864, 'F-Log2 black', 1e-15)
+  near(code(linearToFlog2(0)), 95, 'F-Log2 black code', 0.5)
+  near(code(linearToFlog2(0.18)), 400, 'F-Log2 grey', 0.5)
+  near(code(linearToFlog2(0.9)), 570, 'F-Log2 white', 0.5)
+  near(linearToFlog2(0.18), 0.39100724189123, 'F-Log2 grey, colour-science', 1e-14)
+  near(flog2ToLinear(0.39100724189123), 0.18, 'F-Log2 grey back', 1e-13)
+  near(flog2ToLinear(0.092864), 0, 'F-Log2 black back', 1e-15)
+  // The two pieces meet at cut1 (0.000889 linear) and cut2 (0.100686685370811 coded).
+  near(linearToFlog2(0.000889), 0.100686685370811, 'F-Log2 at cut1', 1e-6)
+  near(8.799461 * 0.000889 + 0.092864, 0.100686685370811, 'F-Log2 line at cut1', 1e-6)
+  // Blackmagic, DaVinci Wide Gamut Intermediate white paper (v1.1), its mapping table to 6 places
+  // (its 40 is 0.903125, the formula 0.90312449: a unit in the last place, not half);
+  // colour-science (oetf_DaVinciIntermediate) gives grey as 0.336043272384855.
+  const di = [
+    [-0.01, -0.104443],
+    [0, 0],
+    [0.18, 0.336043],
+    [1, 0.513837],
+    [10, 0.756599],
+    [40, 0.903125],
+    [100, 1],
+  ] as const
+  for (const [l, v] of di) {
+    near(linearToDavinci(l), v, `DaVinci Intermediate ${l}`, 1e-6)
+    near(davinciToLinear(v), l, `DaVinci Intermediate ${v} back`, 1e-5 * Math.max(1, Math.abs(l)))
+  }
+  near(linearToDavinci(0.18), 0.336043272384855, 'DaVinci grey, colour-science', 1e-14)
+  near(davinciToLinear(0.336043272384855), 0.18, 'DaVinci grey back', 1e-13)
+  near(linearToDavinci(0.00262409), 0.02740668, 'DaVinci at the cut', 1e-6)
+  for (const name of ['flog2', 'davinci'] as const) {
+    const [decode, encode] = cameras[name]
+    for (const x of stops.filter((x) => x < 2 ** 12))
+      near(decode(encode(x)), x, `${name} round trip ${x}`, Math.max(x, 1e-3) * 1e-12)
+    for (let i = 0; i <= 1000; i++) {
+      const v = i / 1000
+      near(encode(decode(v)), v, `${name} coded ${v}`, 1e-13)
+    }
+  }
+})
+
+test('color-spaces: F-Gamut is BT.2020, and DaVinci Wide Gamut the white paper’s', () => {
+  // F-Log2 data sheet: F-Gamut's primaries and white are BT.2020's (colour-science: the same).
+  nearAll(gamutMatrix('fgamut', 'rec2020'), [1, 0, 0, 0, 1, 0, 0, 0, 1], 'F-Gamut', 1e-14)
+  assert.deepEqual(GAMUTS.fgamut, GAMUTS.rec2020)
+  // The white paper's matrices, to 8 places (colour-science prints the same).
+  assert.deepEqual(GAMUTS.dwg, {
+    red: [0.8, 0.313],
+    green: [0.1682, 0.9877],
+    blue: [0.079, -0.1155],
+    white: [0.3127, 0.329],
+  })
+  nearAll(
+    rgbToXyz('dwg'),
+    [
+      0.70062239, 0.14877482, 0.10105872, 0.27411851, 0.8736319, -0.14775041, -0.09896291,
+      -0.13789533, 1.32591599,
+    ],
+    'DWG to XYZ',
+    5e-9,
+  )
+  nearAll(
+    xyzToRgb('dwg'),
+    [
+      1.51667204, -0.28147805, -0.14696363, -0.4649171, 1.25142378, 0.17488461, 0.06484905,
+      0.10913934, 0.76141462,
+    ],
+    'XYZ to DWG',
+    5e-9,
+  )
 })
 
 test('color-spaces: the camera gamuts are the ones OpenColorIO 2.6 uses', () => {
@@ -342,10 +424,11 @@ test('color-spaces: the WGSL gives the CPU values, within one 8-bit step', async
   if (i < arrayLength(&rgb)) { graded[i] = vec4f(linearToAcescct(toAp1 * rgb[i].rgb), 0.0); }
   if (i >= arrayLength(&src)) { return; }
   let x = vec3f(src[i]);
-  dst[4u * i] = vec4f(linearToAcescct(x).r, acescctToLinear(x).r, linearToAcescc(x).r, acesccToLinear(x).r);
-  dst[4u * i + 1u] = vec4f(bt1886ToLinear(x).r, linearToBt1886(x).r, slog3ToLinear(x).r, linearToSlog3(x).r);
-  dst[4u * i + 2u] = vec4f(logc3ToLinear(x).r, linearToLogc3(x).r, logc4ToLinear(x).r, linearToLogc4(x).r);
-  dst[4u * i + 3u] = vec4f(vlogToLinear(x).r, linearToVlog(x).r, clog3ToLinear(x).r, linearToClog3(x).r);
+  dst[5u * i] = vec4f(linearToAcescct(x).r, acescctToLinear(x).r, linearToAcescc(x).r, acesccToLinear(x).r);
+  dst[5u * i + 1u] = vec4f(bt1886ToLinear(x).r, linearToBt1886(x).r, slog3ToLinear(x).r, linearToSlog3(x).r);
+  dst[5u * i + 2u] = vec4f(logc3ToLinear(x).r, linearToLogc3(x).r, logc4ToLinear(x).r, linearToLogc4(x).r);
+  dst[5u * i + 3u] = vec4f(vlogToLinear(x).r, linearToVlog(x).r, clog3ToLinear(x).r, linearToClog3(x).r);
+  dst[5u * i + 4u] = vec4f(flog2ToLinear(x).r, linearToFlog2(x).r, davinciToLinear(x).r, linearToDavinci(x).r);
 }`,
   })
   const pipeline = gpu.device.createComputePipeline({
@@ -364,7 +447,7 @@ test('color-spaces: the WGSL gives the CPU values, within one 8-bit step', async
     gpu.device.createBuffer({ size, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC })
   const src = storage(new Float32Array(inputs))
   const rgb = storage(new Float32Array(colours.flatMap((c) => [...c, 0])))
-  const dst = out(n * 64)
+  const dst = out(n * 80)
   const graded = out(colours.length * 16)
   const matrix = gpu.device.createBuffer({
     size: 48,
@@ -410,7 +493,7 @@ test('color-spaces: the WGSL gives the CPU values, within one 8-bit step', async
       // A camera curve decodes code values only: linear light as its code is past a float's range.
       if (k >= 6 && k % 2 === 0 && i < linear.length) return
       const cpu = f(x)
-      const gpuValue = got[i * 16 + k] ?? Number.NaN
+      const gpuValue = got[i * 20 + k] ?? Number.NaN
       assert.ok(Math.abs(gpuValue - cpu) <= step(cpu), `${name}(${x}): ${gpuValue} vs ${cpu}`)
     })
   })

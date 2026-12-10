@@ -1,5 +1,6 @@
 // Colour spaces as WGSL functions to put in a shader: the ACEScct, ACEScc and BT.1886 curves,
-// and the camera curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3), named `<transfer>ToLinear`.
+// the camera curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3, F-Log2) and DaVinci Intermediate,
+// named `<transfer>ToLinear`.
 // spaces.ts gives the same values on the CPU, and builds the gamut matrices (gamutMatrix, then
 // color-primary's toMat3x3f) a shader multiplies by.
 
@@ -107,5 +108,29 @@ fn linearToClog3(c: vec3f) -> vec3f {
   let hi = 0.36726845 * log2(14.98325 * max(x, vec3f(0.014)) + 1.0) * 0.3010299956639812 + 0.12240537;
   let lo = -0.36726845 * log2(1.0 - 14.98325 * min(x, vec3f(-0.014))) * 0.3010299956639812 + 0.12783901;
   return select(select(hi, 1.9754798 * x + 0.12512219, x <= vec3f(0.014)), lo, x < vec3f(-0.014));
+}
+
+// Fujifilm F-Log2 to linear light: a line below code value 0.100687.
+fn flog2ToLinear(c: vec3f) -> vec3f {
+  let lg = (exp2((c - 0.384316) / 0.245281 * 3.321928094887362) - 0.064829) / 5.555556;
+  return select(lg, (c - 0.092864) / 8.799461, c < vec3f(0.100686685370811));
+}
+
+// Linear light to Fujifilm F-Log2: log10 above 0.000889; 0 is code 95, 18% grey 400.
+fn linearToFlog2(c: vec3f) -> vec3f {
+  let lg = 0.245281 * log2(5.555556 * max(c, vec3f(0.000889)) + 0.064829) * 0.3010299956639812 + 0.384316;
+  return select(lg, 8.799461 * c + 0.092864, c < vec3f(0.000889));
+}
+
+// DaVinci Intermediate to linear light (0-1 grade values, not codes): a line below 0.02740668.
+fn davinciToLinear(c: vec3f) -> vec3f {
+  let lg = exp2(c / 0.07329248 - 7.0) - 0.0075;
+  return select(lg, c / 10.44426855, c <= vec3f(0.02740668));
+}
+
+// Linear light to DaVinci Intermediate: log2 above 0.00262409; 18% grey is 0.336043.
+fn linearToDavinci(c: vec3f) -> vec3f {
+  let lg = (log2(max(c, vec3f(0.00262409)) + 0.0075) + 7.0) * 0.07329248;
+  return select(lg, c * 10.44426855, c <= vec3f(0.00262409));
 }
 `

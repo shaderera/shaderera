@@ -87,7 +87,7 @@ What is on the shelf:
   - `color-lut`: a person's own .cube LUT read, applied (WGSL and CPU) and written back;
   - `color-primary`: the ASC CDL, exposure, contrast and white balance (Bradford, from Kelvin), WGSL and CPU;
   - `color-qualifier`: a hue, saturation and luma key to a soft matte, so a grade touches one colour only, WGSL and CPU;
-  - `color-spaces`: ACEScct and ACEScc, the camera log curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3) and the matrices between gamuts, WGSL and CPU;
+  - `color-spaces`: ACEScct and ACEScc, the camera log curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3, F-Log2), DaVinci Intermediate and the matrices between gamuts, WGSL and CPU;
   - `analysis-camera-motion`: how the camera moved through a shot (centre, roll, size of view at every frame), measured once from a video as reference tracks;
   - `analysis-reference-tracks`: motion measured from a reference, each element's channels at source time, read with hold or linear;
   - `analysis-scopes`: a frame as scope numbers (levels, waveform, parade, balance, vectorscope) to grade from;

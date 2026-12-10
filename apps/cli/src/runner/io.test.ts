@@ -33,11 +33,11 @@ test('io.video refuses a transfer or gamut it does not know, naming the ones it 
   const video = io.video as (path: string, space: object) => Promise<unknown>
   await assert.rejects(
     video('a.mp4', { transfer: 'slog-3' }),
-    /io\.video\(a\.mp4\): transfer is one of 'bt709', 'srgb', .*'clog3', not 'slog-3'\./,
+    /io\.video\(a\.mp4\): transfer is one of 'bt709', 'srgb', .*'clog3', 'flog2', 'davinci', not 'slog-3'\./,
   )
   await assert.rejects(
     video('a.mp4', { transfer: 'slog3', gamut: 'sgamut' }),
-    /io\.video\(a\.mp4\): gamut is one of 'rec709', .*'cinemagamut', not 'sgamut'\./,
+    /io\.video\(a\.mp4\): gamut is one of 'rec709', .*'cinemagamut', 'fgamut', 'dwg', not 'sgamut'\./,
   )
 })
 

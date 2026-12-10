@@ -209,8 +209,9 @@ it, before any frame.
   k / 1024 so every host stores the same bits as `yuv420p10ToRgba`.
 - `io.video(path, { transfer, gamut })` declares what the file is, since camera files
   often do not tag a log curve: `transfer` one of `bt709`, `srgb`, `pq`, `hlg`, `slog3`,
-  `logc3`, `logc4`, `vlog`, `clog3`, and `gamut` one of `rec709`, `rec2020`, `p3d65`, `sgamut3`,
-  `sgamut3cine`, `awg3`, `awg4`, `vgamut`, `cinemagamut`, each optional; another name throws,
+  `logc3`, `logc4`, `vlog`, `clog3`, `flog2`, `davinci` (DaVinci Intermediate), and `gamut` one of
+  `rec709`, `rec2020`, `p3d65`, `sgamut3`, `sgamut3cine`, `awg3`, `awg4`, `vgamut`, `cinemagamut`,
+  `fgamut`, `dwg` (DaVinci Wide Gamut), each optional; another name throws,
   naming these. `bt709` is the camera's curve (the BT.709 OETF), not the BT.1886 display curve;
   `logc3` is ARRI LogC3 at EI 800 (its curve changes with the EI). The footage carries it
   as `space`, beside `colour`; it is absent when the film declared nothing. The host converts

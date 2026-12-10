@@ -297,6 +297,8 @@ export type FootageSpace = {
     | 'logc4'
     | 'vlog'
     | 'clog3'
+    | 'flog2'
+    | 'davinci'
   readonly gamut?:
     | 'rec709'
     | 'rec2020'
@@ -307,6 +309,8 @@ export type FootageSpace = {
     | 'awg4'
     | 'vgamut'
     | 'cinemagamut'
+    | 'fgamut'
+    | 'dwg'
 }
 
 /** A video file opened for its frames. */
