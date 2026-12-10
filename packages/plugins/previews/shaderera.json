@@ -45,6 +45,7 @@
           "motion-lottie-read",
           "motion-random",
           "motion-shot-list",
+          "post-bloom",
           "post-blur",
           "post-film-grain",
           "post-paper-edges",
@@ -379,6 +380,27 @@
       "params": {
         "item": "motion-shot-list",
         "state": "default"
+      }
+    },
+    "post-bloom": {
+      "label": "post-bloom · all",
+      "params": {
+        "item": "post-bloom",
+        "state": "all"
+      }
+    },
+    "post-bloom.neutral": {
+      "label": "post-bloom · neutral",
+      "params": {
+        "item": "post-bloom",
+        "state": "neutral"
+      }
+    },
+    "post-bloom.tinted": {
+      "label": "post-bloom · tinted",
+      "params": {
+        "item": "post-bloom",
+        "state": "tinted"
       }
     },
     "post-blur": {

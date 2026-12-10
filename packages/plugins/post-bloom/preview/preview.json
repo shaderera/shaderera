@@ -1,0 +1,11 @@
+{
+  "caption": "Makes light brighter than white glow, as glare in a lens does, on the frame's linear light before the tone map.",
+  "states": [
+    { "id": "all", "label": "All" },
+    { "id": "neutral", "label": "Neutral" },
+    { "id": "tinted", "label": "Tinted" }
+  ],
+  "default": "all",
+  "audio": false,
+  "poster": 1.2
+}
