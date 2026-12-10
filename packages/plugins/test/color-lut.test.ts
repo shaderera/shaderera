@@ -2,8 +2,9 @@
 // file read, written and read again is the same LUT; a 2³ LUT gives the tetrahedral values worked
 // by hand, in each of the six tetrahedra; bad files are refused with what is wrong; a HaldCLUT image
 // gives the LUT its .cube gives, within one 8-bit step, and an image that is not one is refused;
-// and the WGSL gives the CPU's values within one 8-bit step, for a 33³ LUT read from a file and a
-// 1D one.
+// a file with a 1D shaper before its 3D table is read, applied shaper first and written back; and
+// the WGSL gives the CPU's values within one 8-bit step, for a 33³ LUT read from a file, a 1D one
+// and a shaper before a 3D table.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -21,6 +22,26 @@ const cube3 = (n: number, f: (c: Rgb) => Rgb, head = '') => {
     for (let g = 0; g < n; g++)
       for (let r = 0; r < n; r++) rows.push(f([r / (n - 1), g / (n - 1), b / (n - 1)]).join(' '))
   return `${head}LUT_3D_SIZE ${n}\n${rows.join('\n')}\n`
+}
+
+/**
+ * A .cube with a 1D shaper before a 3D table, as Resolve writes it: a log-like curve that takes
+ * -0.1 to 1.5 into 0 to 1, then a grade that mixes and bends the channels.
+ */
+const shaped = (n1: number, n3: number) => {
+  const curve = (x: number) => Math.log2(1 + 4 * (x + 0.1)) / Math.log2(1 + 4 * 1.6)
+  const rows: string[] = []
+  for (let i = 0; i < n1; i++) {
+    const y = curve(-0.1 + (1.6 * i) / (n1 - 1))
+    rows.push(`${y} ${y ** 1.1} ${y * 0.95 + 0.02}`)
+  }
+  const grade = cube3(n3, ([r, g, b]) => [
+    0.8 * r + 0.2 * g * g,
+    g ** 0.8 * (1 - 0.3 * b) + 0.1,
+    0.5 * (b + r * g),
+  ])
+  const [, ...table] = grade.split('\n')
+  return `TITLE "Log to display"\nLUT_1D_SIZE ${n1}\nLUT_1D_INPUT_RANGE -0.1 1.5\nLUT_3D_SIZE ${n3}\nLUT_3D_INPUT_RANGE 0 1\n${rows.join('\n')}\n${table.join('\n')}`
 }
 
 const near = (got: readonly number[], want: readonly number[], what: string, eps = 1e-12) =>
@@ -128,13 +149,74 @@ test('color-lut: a bad file says what is wrong', () => {
   assert.throws(() => readCube('LUT_1D_SIZE 2\n0 zero 0\n1 1 1\n'), /line 2: .*three numbers/)
   assert.throws(
     () => readCube(`LUT_1D_SIZE 2\n${cube3(2, (c) => c)}`),
-    /both LUT_1D_SIZE and LUT_3D_SIZE/,
+    /LUT_1D_SIZE 2 and LUT_3D_SIZE 2 need 2 \+ 8 rows, and the file has 8/,
+  )
+  assert.throws(
+    () => readCube(`DOMAIN_MAX 2 2 2\n${shaped(4, 2)}`),
+    /gives its ranges as LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE/,
+  )
+  assert.throws(
+    () => readCube(shaped(4, 2).replace('LUT_3D_INPUT_RANGE 0 1', 'LUT_3D_INPUT_RANGE 1 1')),
+    /DOMAIN_MAX must be above DOMAIN_MIN/,
   )
   assert.throws(
     () => readCube('DOMAIN_MIN 0 1 0\nLUT_1D_SIZE 2\n0 0 0\n1 1 1\n'),
     /DOMAIN_MAX must be above DOMAIN_MIN/,
   )
   assert.throws(() => readCube('LUT_3D_SIZES 2\n'), /line 1: LUT_3D_SIZES is not a .cube keyword/)
+})
+
+test('color-lut: a 1D shaper before a 3D table is read, applied first and written back', () => {
+  const lut = readCube(shaped(64, 9))
+  assert.equal(lut.title, 'Log to display')
+  assert.equal(lut.dimensions, 3)
+  assert.equal(lut.size, 9)
+  assert.deepEqual(
+    [lut.domainMin, lut.domainMax],
+    [
+      [0, 0, 0],
+      [1, 1, 1],
+    ],
+  )
+  assert.equal(lut.table.length, 9 ** 3 * 3)
+  const shaper = lut.shaper
+  assert.ok(shaper)
+  assert.equal(shaper.dimensions, 1)
+  assert.equal(shaper.size, 64)
+  assert.deepEqual(
+    [shaper.domainMin, shaper.domainMax],
+    [
+      [-0.1, -0.1, -0.1],
+      [1.5, 1.5, 1.5],
+    ],
+  )
+  assert.equal(shaper.table.length, 64 * 3)
+  assert.equal(shaper.table[0], 0)
+  assert.equal(lut.table[1], 0.1)
+
+  // The shaper per channel in its own range, then the 3D table in its own.
+  const { shaper: _, ...table } = lut
+  for (const c of [
+    [-0.1, 0.4, 1.5],
+    [0.18, 0.18, 0.18],
+    [1.2, 0.05, 0.7],
+    [-1, 3, 0.5],
+  ] as const)
+    near(applyLut(lut, c), applyLut(table, applyLut(shaper, c)), `shaped at ${c}`)
+  // -0.1 is the shaper's first entry, 0; 1.5 its last.
+  near(applyLut(shaper, [-0.1, -0.1, 1.5]), [0, 0, 1 * 0.95 + 0.02], 'shaper ends', 1e-12)
+
+  assert.deepStrictEqual(readCube(writeCube(lut)), lut)
+  assert.equal(writeCube(readCube(writeCube(lut))), writeCube(lut))
+  assert.match(
+    writeCube(lut),
+    /^TITLE "Log to display"\nLUT_1D_SIZE 64\nLUT_1D_INPUT_RANGE -0.1 1.5\nLUT_3D_SIZE 9\nLUT_3D_INPUT_RANGE 0 1\n0 0 0.02\n/,
+  )
+  // The .cube form has one range per table: a shaper whose domain differs per channel is not written.
+  assert.throws(
+    () => writeCube({ ...lut, shaper: { ...shaper, domainMax: [1.5, 1.5, 2] } }),
+    /one range per table for all three channels/,
+  )
 })
 
 /** A level L HaldCLUT's RGBA pixels from a function of the grid point, red fastest, as io.image decodes it. */
@@ -228,13 +310,14 @@ test('color-lut: the WGSL gives the CPU values, within one 8-bit step', async ()
     rows.push(`${x ** 2.2} ${Math.sqrt(x)} ${x * x * (3 - 2 * x)}`)
   }
   const line = readCube(`LUT_1D_SIZE ${n1}\nDOMAIN_MAX 1 1 2\n${rows.join('\n')}`)
+  const log = readCube(shaped(1024, 33))
 
   // A 24³ sweep of the cube, off the grid, and a few points outside it.
   const inputs: Rgb[] = []
   for (let b = 0; b < 24; b++)
     for (let g = 0; g < 24; g++)
       for (let r = 0; r < 24; r++) inputs.push([(r + 0.37) / 23.5, g / 23, (b + 0.81) / 24])
-  inputs.push([0, 0, 0], [1, 1, 1], [-0.5, 2, 0.5], [1.5, -1, 3])
+  inputs.push([0, 0, 0], [1, 1, 1], [-0.5, 2, 0.5], [1.5, -1, 3], [-0.1, 1.5, 1.25])
   const n = inputs.length
   const gpu = await openFrame(1, 1)
   const module = gpu.device.createShaderModule({
@@ -243,11 +326,14 @@ test('color-lut: the WGSL gives the CPU values, within one 8-bit step', async ()
 @group(0) @binding(1) var<storage, read_write> dst: array<vec4f>;
 @group(0) @binding(2) var grade: texture_3d<f32>;
 @group(0) @binding(3) var curve: texture_2d<f32>;
+@group(0) @binding(4) var shaper: texture_2d<f32>;
+@group(0) @binding(5) var logGrade: texture_3d<f32>;
 @compute @workgroup_size(64) fn main(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x;
   if (i >= arrayLength(&src)) { return; }
-  dst[2u * i] = vec4f(lut3d(grade, src[i].rgb, vec3f(0.0), vec3f(1.0)), 0.0);
-  dst[2u * i + 1u] = vec4f(lut1d(curve, src[i].rgb, vec3f(0.0), vec3f(1.0, 1.0, 2.0)), 0.0);
+  dst[3u * i] = vec4f(lut3d(grade, src[i].rgb, vec3f(0.0), vec3f(1.0)), 0.0);
+  dst[3u * i + 1u] = vec4f(lut1d(curve, src[i].rgb, vec3f(0.0), vec3f(1.0, 1.0, 2.0)), 0.0);
+  dst[3u * i + 2u] = vec4f(lut3dShaped(shaper, vec3f(-0.1), vec3f(1.5), logGrade, src[i].rgb, vec3f(0.0), vec3f(1.0)), 0.0);
 }`,
   })
   const pipeline = gpu.device.createComputePipeline({
@@ -260,7 +346,7 @@ test('color-lut: the WGSL gives the CPU values, within one 8-bit step', async ()
   })
   gpu.device.queue.writeBuffer(src, 0, new Float32Array(inputs.flatMap((c) => [...c, 0])))
   const dst = gpu.device.createBuffer({
-    size: n * 32,
+    size: n * 48,
     usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC,
   })
   const encoder = gpu.device.createCommandEncoder()
@@ -275,6 +361,8 @@ test('color-lut: the WGSL gives the CPU values, within one 8-bit step', async ()
         { binding: 1, resource: { buffer: dst } },
         { binding: 2, resource: lutTexture(gpu.device, lut).createView() },
         { binding: 3, resource: lutTexture(gpu.device, line).createView() },
+        { binding: 4, resource: lutTexture(gpu.device, log.shaper as typeof log).createView() },
+        { binding: 5, resource: lutTexture(gpu.device, log).createView() },
       ],
     }),
   )
@@ -286,11 +374,12 @@ test('color-lut: the WGSL gives the CPU values, within one 8-bit step', async ()
   inputs.forEach((c, i) => {
     // The CPU in float32's input, as the GPU read it.
     const f = c.map(Math.fround) as unknown as Rgb
-    for (const [k, cpu] of [applyLut(lut, f), applyLut(line, f)].entries())
+    for (const [k, cpu] of [applyLut(lut, f), applyLut(line, f), applyLut(log, f)].entries())
       for (let ch = 0; ch < 3; ch++) {
-        const got = out[(2 * i + k) * 4 + ch] ?? Number.NaN
+        const got = out[(3 * i + k) * 4 + ch] ?? Number.NaN
         const d = Math.abs(got - (cpu[ch] ?? 0)) * 255
-        assert.ok(d <= 1, `${k ? 'lut1d' : 'lut3d'}(${c}) channel ${ch}: ${got} vs ${cpu[ch]}`)
+        const fn = ['lut3d', 'lut1d', 'lut3dShaped'][k]
+        assert.ok(d <= 1, `${fn}(${c}) channel ${ch}: ${got} vs ${cpu[ch]}`)
       }
   })
   gpu.done()
