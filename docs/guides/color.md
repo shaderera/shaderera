@@ -33,6 +33,8 @@ The plugins convert no spaces on their own. Each README says where it goes; in s
   clipped highlight turns cyan once it is balanced.
 - The CDL clamps to 0–1, as its spec does, so on scene-linear light it clips everything above 1.
   Apply it to log-encoded values (ACEScct) or to display values.
+- Halation (`post-halation`, a post pass added only when the person asks) goes on that
+  scene-linear light too, just before the tone map.
 - Then the tone map and the sRGB encode (`toSrgb`). A display LUT (Rec.709 in and out, as most
   creative LUTs are) comes after them, and nothing encodes again after it. A log-to-display LUT
   replaces the tone map and the encode.

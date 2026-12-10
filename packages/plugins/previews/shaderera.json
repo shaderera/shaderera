@@ -48,6 +48,7 @@
           "post-bloom",
           "post-blur",
           "post-film-grain",
+          "post-halation",
           "post-paper-edges",
           "post-row-glitch",
           "post-screen-passes",
@@ -464,6 +465,27 @@
       "params": {
         "item": "post-film-grain",
         "state": "colour"
+      }
+    },
+    "post-halation": {
+      "label": "post-halation · all",
+      "params": {
+        "item": "post-halation",
+        "state": "all"
+      }
+    },
+    "post-halation.tight": {
+      "label": "post-halation · tight",
+      "params": {
+        "item": "post-halation",
+        "state": "tight"
+      }
+    },
+    "post-halation.wide": {
+      "label": "post-halation · wide",
+      "params": {
+        "item": "post-halation",
+        "state": "wide"
       }
     },
     "post-paper-edges": {

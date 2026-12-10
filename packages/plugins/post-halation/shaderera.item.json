@@ -1,0 +1,24 @@
+{
+  "name": "post-halation",
+  "type": "component",
+  "title": "Halation",
+  "description": "Film halation on scene-linear light before the tone map: the red-orange glow film gets around bright highlights, from a threshold with a soft knee, red spreading widest and blue least, tinted; amount 0 leaves the picture as it was",
+  "category": "Post",
+  "tags": [
+    "halation",
+    "film",
+    "film look",
+    "highlights",
+    "glow",
+    "analogue",
+    "linear light",
+    "hdr",
+    "post",
+    "shader",
+    "wgsl"
+  ],
+  "version": "0.1.0",
+  "licence": "MIT",
+  "requires": { "items": { "post-blur": "^0.3.1", "render-srgb": "^0.1.0" } },
+  "files": ["src/post/halation.ts", "src/post/halation.wgsl.ts"]
+}

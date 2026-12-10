@@ -108,9 +108,10 @@ What is on the shelf:
   - `asset-provenance`: where each outside file came from, the ASSETS.md table and the credits.
 - **Post passes, motion and sound design** are added only when the person asks: `post-blur`,
   `post-bloom`, `post-screen-passes`, `post-paper-edges`, `post-row-glitch`, `post-film-grain`,
-  `color-tonemap`, `post-vignette`, `text-scramble`, `text-glitch-titles`, `text-code-wall`,
-  `text-glyph-morph`, `motion-keyframes`, `camera-keyframes`, `camera-shake`, `camera-ken-burns`,
-  `format-safe-areas`, `format-broadcast-slate`, `audio-hall-ending`, `audio-voice-repace`.
+  `post-halation`, `color-tonemap`, `post-vignette`, `text-scramble`, `text-glitch-titles`,
+  `text-code-wall`, `text-glyph-morph`, `motion-keyframes`, `camera-keyframes`, `camera-shake`,
+  `camera-ken-burns`, `format-safe-areas`, `format-broadcast-slate`, `audio-hall-ending`,
+  `audio-voice-repace`.
 - **Fonts:** `font-ibm-plex-mono`, `font-ibm-plex-sans`, `font-instrument-serif` and
   `font-stix-two-text`.
 

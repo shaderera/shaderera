@@ -1,0 +1,11 @@
+{
+  "caption": "Adds the red-orange glow film gets around bright highlights, on linear light before the tone map: red spreads widest, blue least.",
+  "states": [
+    { "id": "all", "label": "All" },
+    { "id": "tight", "label": "Tight" },
+    { "id": "wide", "label": "Wide" }
+  ],
+  "default": "all",
+  "audio": false,
+  "poster": 0.9
+}
