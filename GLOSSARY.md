@@ -321,12 +321,13 @@ _Avoid_: source (what a project's entry returns), catalog, metadata
 ### Plugins
 
 **Plugin**:
-Code that earlier films proved, of one type: a **package plugin** (type `extension`, an npm
-package the project imports), a **component** (code copied in), a **preset** (data only) or
-**media** (fonts, sound, models, images). Once copied in, it is the project's own. Plugins come
-from a site's `/r`, a folder or the URL of one (`--site`, `SHADERERA_SITE`), else Shaderera's own at
-`https://shaderera.com/r`, built from `packages/plugins/` in this repository, MIT. Not the
-Claude Code plugin, which installs the agent skills. Called _item_ in code.
+Code that earlier films proved, one mechanism per plugin, of one type: a **package plugin** (type
+`extension`, an npm package the project imports), a **component** (code copied in), a **preset**
+(data that carries no taste) or **media** (fonts, sound, models, images). Once copied in, it is
+the project's own. Plugins come from a site's `/r`, a folder or the URL of one (`--site`,
+`SHADERERA_SITE`), else Shaderera's own at `https://shaderera.com/r`, built from
+`packages/plugins/` in this repository, MIT. The same `/r` serves **looks**, the other kind of
+item. Not the Claude Code plugin, which installs the agent skills. Called _item_ in code.
 _Avoid_: add-on, registry item, template, asset pack, library, catalog
 
 **Label**:
@@ -337,3 +338,17 @@ _Avoid_: metadata, manifest
 **Plumbing plugin**:
 A plugin that carries no taste (music analysis, three.js on the host GPU, image decoding). An
 agent may add one without being asked. Every other plugin is added only when the person asks.
+
+**Technique plugin**:
+A plugin that carries taste: a mechanism that changes how the film looks or moves (engraving,
+bloom, a transition, a camera shake). Added only when the person asks. A new style of a technique
+is a look, not another technique plugin.
+_Avoid_: effect, style, look plugin
+
+**Look**:
+A finished appearance picked by eye: settings and data files (a LUT, a curve) for the plugins
+it requires, with a preview, named by its result ("Warm negative", "Banknote", "Old monitor").
+Adding a look adds the plugins it needs and changes nothing until the film calls them. Each look
+names its own licence and source; looks come from `shaderera/looks`, public. Looks may resemble
+each other; plugins may not ([0026](docs/adr/0026-looks.md)).
+_Avoid_: preset (a plugin of data that carries no taste), style, effect, template, filter
