@@ -1,12 +1,14 @@
 // color-lut, on the CPU and headless on Dawn. Checked: an identity LUT gives back its input; a
 // file read, written and read again is the same LUT; a 2³ LUT gives the tetrahedral values worked
-// by hand, in each of the six tetrahedra; bad files are refused with what is wrong; and the WGSL
-// gives the CPU's values within one 8-bit step, for a 33³ LUT read from a file and a 1D one.
+// by hand, in each of the six tetrahedra; bad files are refused with what is wrong; a HaldCLUT image
+// gives the LUT its .cube gives, within one 8-bit step, and an image that is not one is refused;
+// and the WGSL gives the CPU's values within one 8-bit step, for a 33³ LUT read from a file and a
+// 1D one.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readBuffer } from '@shaderera/core/gpu'
-import { applyLut, lutTexture, readCube, writeCube } from '../color-lut/src/color/lut.ts'
+import { applyLut, lutTexture, readCube, readHald, writeCube } from '../color-lut/src/color/lut.ts'
 import { LUT_WGSL } from '../color-lut/src/color/lut.wgsl.ts'
 import { openFrame } from './frame.ts'
 
@@ -133,6 +135,81 @@ test('color-lut: a bad file says what is wrong', () => {
     /DOMAIN_MAX must be above DOMAIN_MIN/,
   )
   assert.throws(() => readCube('LUT_3D_SIZES 2\n'), /line 1: LUT_3D_SIZES is not a .cube keyword/)
+})
+
+/** A level L HaldCLUT's RGBA pixels from a function of the grid point, red fastest, as io.image decodes it. */
+const hald = (level: number, f: (c: Rgb) => Rgb, bits: 8 | 16 = 8) => {
+  const n = level * level
+  const top = bits === 8 ? 255 : 65535
+  const pixels = bits === 8 ? new Uint8Array(n ** 3 * 4) : new Uint16Array(n ** 3 * 4)
+  let k = 0
+  for (let b = 0; b < n; b++)
+    for (let g = 0; g < n; g++)
+      for (let r = 0; r < n; r++) {
+        const out = f([r / (n - 1), g / (n - 1), b / (n - 1)])
+        for (let c = 0; c < 3; c++) pixels[k * 4 + c] = Math.round((out[c] ?? 0) * top)
+        pixels[k * 4 + 3] = top
+        k++
+      }
+  return { pixels, side: level ** 3 }
+}
+
+test('color-lut: a HaldCLUT image gives the LUT its .cube gives, within one 8-bit step', () => {
+  const spread = (i: number): Rgb => [(i * 0.6180339) % 1, (i * 0.4142135) % 1, (i * 0.7320508) % 1]
+  // An identity Hald of level 8 (512 × 512) is an identity 64³ LUT, to the nearest 8-bit step.
+  const id = hald(8, (c) => c)
+  const identity = readHald(id.pixels, id.side, id.side)
+  assert.equal(identity.dimensions, 3)
+  assert.equal(identity.size, 64)
+  assert.deepEqual(
+    [identity.domainMin, identity.domainMax],
+    [
+      [0, 0, 0],
+      [1, 1, 1],
+    ],
+  )
+  for (let i = 0; i < 500; i++)
+    near(applyLut(identity, spread(i)), spread(i), 'identity', 0.5 / 255)
+  near(applyLut(identity, [1, 1, 1]), [1, 1, 1], 'identity at white')
+
+  // A grade that mixes and bends the channels, as a level 4 Hald and as its 16³ .cube.
+  // Inside 0–1, as an image holds it.
+  const grade = ([r, g, b]: Rgb): Rgb => [
+    0.8 * r + 0.2 * g * g,
+    0.9 * g ** 0.8 * (1 - 0.3 * b) + 0.1,
+    0.5 * (b + r * g),
+  ]
+  const cube = readCube(cube3(16, grade))
+  for (const bits of [8, 16] as const) {
+    const h = hald(4, grade, bits)
+    const lut = readHald(h.pixels, h.side, h.side)
+    assert.equal(lut.size, 16)
+    for (let k = 0; k < cube.table.length; k++)
+      assert.ok(
+        Math.abs((lut.table[k] ?? 0) - (cube.table[k] ?? 0)) <=
+          0.5 / (bits === 8 ? 255 : 65535) + 1e-12,
+      )
+    for (let i = 0; i < 500; i++)
+      near(applyLut(lut, spread(i)), applyLut(cube, spread(i)), `${bits}-bit`, 1 / 255)
+  }
+  // Clamped 8-bit pixels read as plain bytes.
+  const h = hald(2, grade)
+  assert.deepStrictEqual(readHald(new Uint8ClampedArray(h.pixels), 8, 8), readHald(h.pixels, 8, 8))
+})
+
+test('color-lut: an image that is not a HaldCLUT says why', () => {
+  const four = new Uint8Array(64 * 64 * 4)
+  assert.throws(() => readHald(four, 64, 32), /square L³ × L³ image .* this one is 64 × 32/)
+  assert.throws(() => readHald(new Uint8Array(50 * 50 * 4), 50, 50), /this one is 50 × 50/)
+  assert.throws(() => readHald(new Uint8Array(4), 1, 1), /this one is 1 × 1/)
+  assert.throws(
+    () => readHald(four.subarray(4), 64, 64),
+    /has 16384 RGBA values, and these pixels are 16380/,
+  )
+  assert.throws(
+    () => readHald(new Uint8Array(0), 4913, 4913),
+    /level 17 gives a 289³ LUT, over the 256³ allowed/,
+  )
 })
 
 test('color-lut: the WGSL gives the CPU values, within one 8-bit step', async () => {
