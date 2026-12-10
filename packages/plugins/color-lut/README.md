@@ -51,7 +51,7 @@ are sRGB display in and out, so they go where a display LUT goes, below. The plu
 spaces; convert before and after it in your own shader. No LUT and no Hald ships with it.
 
 Where it goes in a film that works in linear light: a display LUT (most creative LUTs, Rec.709 in
-and out) goes after the tone map (`look-tonemap`) and `toSrgb` (`render-srgb`), and nothing
+and out) goes after the tone map (`color-tonemap`) and `toSrgb` (`render-srgb`), and nothing
 encodes again after it. A log-to-display LUT takes log-encoded light and replaces the tone map and
 the encoding. Light past `DOMAIN_MAX` clamps to the last entry, so a LUT made for SDR clips an
 `hdr10` film's highlights: use it on the `sdr` range only.

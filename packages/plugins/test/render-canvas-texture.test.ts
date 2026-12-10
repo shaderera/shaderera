@@ -78,24 +78,24 @@ test('render-canvas-texture: a canvas and RGBA bytes read back byte-equal', asyn
 test('render-canvas-texture: the five looks give the same bytes from a canvas as from a texture', async () => {
   const look = async <T>(item: string, path: string) =>
     (await layOut(item, `render-canvas-texture.${item}`)(path)) as T
-  const { createBlur } = await look<typeof import('../look-blur/src/looks/blur.ts')>(
-    'look-blur',
-    'src/looks/blur.ts',
+  const { createBlur } = await look<typeof import('../post-blur/src/post/blur.ts')>(
+    'post-blur',
+    'src/post/blur.ts',
   )
-  const { createGrain } = await look<typeof import('../look-film-grain/src/looks/grain.ts')>(
-    'look-film-grain',
-    'src/looks/grain.ts',
+  const { createGrain } = await look<typeof import('../post-film-grain/src/post/grain.ts')>(
+    'post-film-grain',
+    'src/post/grain.ts',
   )
-  const { createVignette } = await look<typeof import('../look-vignette/src/looks/vignette.ts')>(
-    'look-vignette',
-    'src/looks/vignette.ts',
+  const { createVignette } = await look<typeof import('../post-vignette/src/post/vignette.ts')>(
+    'post-vignette',
+    'src/post/vignette.ts',
   )
   const { createRowGlitch } = await look<
-    typeof import('../look-row-glitch/src/looks/row-glitch.ts')
-  >('look-row-glitch', 'src/looks/row-glitch.ts')
+    typeof import('../post-row-glitch/src/post/row-glitch.ts')
+  >('post-row-glitch', 'src/post/row-glitch.ts')
   const { createLooks, LOOKS } = await look<
-    typeof import('../look-screen-passes/src/looks/looks.ts')
-  >('look-screen-passes', 'src/looks/looks.ts')
+    typeof import('../post-screen-passes/src/post/looks.ts')
+  >('post-screen-passes', 'src/post/looks.ts')
 
   const g = await openFrame(W, H)
   const canvas = paint(W, H, 1)
@@ -121,18 +121,18 @@ test('render-canvas-texture: the five looks give the same bytes from a canvas as
   const size = { width: W, height: H }
   const blur = createBlur(g.host, size)
   for (const kind of ['gaussian', 'bokeh', 'directional', 'radial'] as const)
-    await same(`look-blur ${kind}`, (s) =>
+    await same(`post-blur ${kind}`, (s) =>
       blur.apply(s, { kind, radius: 8, alpha: 'straight', map: s === canvas ? map : mapTexture }),
     )
   const grain = createGrain(g.host, size)
-  await same('look-film-grain', (s) => grain.apply(s, { amount: 0.1, seed: 3 }))
+  await same('post-film-grain', (s) => grain.apply(s, { amount: 0.1, seed: 3 }))
   const vignette = createVignette(g.host, size)
-  await same('look-vignette', (s) => vignette.apply(s, { amount: 0.7, color: [0.2, 0.1, 0.5] }))
+  await same('post-vignette', (s) => vignette.apply(s, { amount: 0.7, color: [0.2, 0.1, 0.5] }))
   const glitch = createRowGlitch(g.host, size)
-  await same('look-row-glitch', (s) => glitch.apply(s, { rows: 0.6, sort: 1, seed: 5 }))
+  await same('post-row-glitch', (s) => glitch.apply(s, { rows: 0.6, sort: 1, seed: 5 }))
   const looks = createLooks(g.host, { ...size, face: 'monospace' })
   for (const name of LOOKS)
-    await same(`look-screen-passes ${name}`, (s) => looks.apply(s, { look: name }))
+    await same(`post-screen-passes ${name}`, (s) => looks.apply(s, { look: name }))
 
   for (const d of [blur, grain, vignette, glitch, looks]) d.dispose()
   g.done()

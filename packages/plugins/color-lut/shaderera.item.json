@@ -21,7 +21,7 @@
     "shader",
     "wgsl"
   ],
-  "version": "0.1.2",
+  "version": "0.1.3",
   "licence": "MIT",
   "files": ["src/color/lut.ts", "src/color/lut.wgsl.ts"]
 }

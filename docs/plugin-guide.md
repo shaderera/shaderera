@@ -74,7 +74,7 @@ the folder is an error; anything merely unusual is a warning.
 | `type` | yes | `component`, `preset`, `look`, `media` or `extension` |
 | `title` | no | a short human name; the `name` when left out |
 | `description` | no, warned | one line; search shows it |
-| `category` | yes | which part of the work it covers. Components, presets, looks and extensions: `Audio & Music`, `Analysis & Tracking`, `Typography`, `Looks`, `Color`, `Compositing`, `Procedural & Particles`, `Transitions`, `Animation & Camera`, `Rendering`, `Layout & Formats`, `Assets & Rights`. Media: `Music`, `Sound Effects`, `Fonts`, `3D Models`, `Images`. Another category is a warning, read as a proposal |
+| `category` | yes | which part of the work it covers. Components, presets, looks and extensions: `Audio & Music`, `Analysis & Tracking`, `Typography`, `Post`, `Color`, `Compositing`, `Procedural & Particles`, `Transitions`, `Animation & Camera`, `Rendering`, `Layout & Formats`, `Assets & Rights`. Media: `Music`, `Sound Effects`, `Fonts`, `3D Models`, `Images`. Another category is a warning, read as a proposal |
 | `tags` | no | free words for search: use, style, technique (`"beat sync"`, `"glitch"`) |
 | `version` | yes | `x.y.z`, see [Versions](#versions) |
 | `licence` | yes | an SPDX id: `MIT`, `OFL-1.1` |
@@ -126,7 +126,7 @@ the project already has, so give files names that will not collide.
 
 Official plugins are named `<category>-<thing>`, so related ones sort together and the name says
 what it is. The prefixes: `analysis`, `asset`, `audio`, `camera`, `color`, `font`, `format`, `image`,
-`look`, `motion`, `render`, `review`, `text`. Examples: `audio-beat-clock`, `format-safe-areas`, `render-three-host`.
+`motion`, `post`, `render`, `review`, `text`. Examples: `audio-beat-clock`, `format-safe-areas`, `render-three-host`.
 
 - A published name is permanent. Renaming one breaks every project and link that uses it, so
   choose before the first `publish`.
@@ -176,9 +176,9 @@ way: what one returns, another takes as it is.
   `image-regions`' `box` goes straight into `camera-ken-burns`' `on` or `format-safe-areas`'
   `freeCorner`.
 - **A colour is display values 0–1**, sRGB-encoded as a colour picker shows them, as a tuple
-  `[r, g, b]`, unless its name says linear light (`look-tonemap`'s `LinearRgb`). Code spells it
+  `[r, g, b]`, unless its name says linear light (`color-tonemap`'s `LinearRgb`). Code spells it
   `color`, as core's `Layer.color`, WebGPU, CSS and three.js do. A Canvas2D plugin may take a CSS
-  colour string, since that is what `fillStyle` takes, and `look-paper-edges` 8-bit values, since
+  colour string, since that is what `fillStyle` takes, and `post-paper-edges` 8-bit values, since
   it mixes them into canvas pixels.
 - **An analysis has one header**, the `shaderera.analysis/1` format of [analysis.md](analysis.md).
   The tool that writes it records its source and itself:

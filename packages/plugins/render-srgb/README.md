@@ -19,7 +19,7 @@ const grey = toLinear(128 / 255) // 0.2159
 - `toLinear(c)`: a display value, sRGB-encoded, 0–1, to linear light. A straight line below
   0.04045, a 2.4 power above it.
 - `toSrgb(c)`: linear light to a display value. It clamps to 0–1 first, so a light past white
-  encodes as white; tone map it first (`look-tonemap`) if it should roll off.
+  encodes as white; tone map it first (`color-tonemap`) if it should roll off.
 
 These are the IEC 61966-2-1 curves, the ones an `-srgb` texture format applies in hardware. In
 WGSL they take and give `vec3f`; on the CPU, one `number`. The WGSL and the CPU agree within one

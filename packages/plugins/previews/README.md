@@ -31,9 +31,9 @@ index number behind the picture, and red for markers only. The index number is t
 place among the plugins with a preview, in alphabetical order.
 
 The previews use the plugins as `shaderera add` lays them out: `scripts/assemble.ts` copies
-every plugin's files here at their paths (`src/looks/`, `src/type/`, `src/music/`, `tools/`,
+every plugin's files here at their paths (`src/post/`, `src/type/`, `src/music/`, `tools/`,
 `assets/fonts/`, gitignored), and a preview imports them from there
-(`../../previews/src/looks/looks.ts`). So a preview that renders proves the plugin works as a
+(`../../previews/src/post/looks.ts`). So a preview that renders proves the plugin works as a
 film would use it. `preview/` is never in a plugin's `files`, so `add` and `publish` leave it out.
 
 Every asset is made in code: the music for `audio-beat-clock` (four bars at 160 BPM, drums, bass
@@ -74,7 +74,7 @@ node scripts/assemble.ts
 node scripts/render.ts --variants
 node ../audio-beat-clock/preview/make.ts    # each plugin above you look at
 node ../../../apps/cli/bin/shaderera.js still 0.5 2 3.5 5 --sheet --variant text-scramble.glitch
-node ../../../apps/cli/bin/shaderera.js render --variant look-screen-passes --out out/look.mp4
+node ../../../apps/cli/bin/shaderera.js render --variant post-screen-passes --out out/look.mp4
 ```
 
 Typecheck with `npx tsc -p .` here. It covers `src/`, `scripts/` and every plugin's `preview/`;

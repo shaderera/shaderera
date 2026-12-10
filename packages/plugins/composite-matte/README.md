@@ -17,7 +17,7 @@ return [{ color, alpha: 'premultiplied' }]
 - `invert` (false): the matte turned over, so a light matte cuts and a dark one keeps.
 
 The source's own alpha is kept and multiplied by the matte. Nothing is added to the matte: to make
-it harder or softer, grade it first (`color-curves` on its luma, `look-blur` for a softer edge).
+it harder or softer, grade it first (`color-curves` on its luma, `post-blur` for a softer edge).
 
 A picture is a canvas (straight alpha, as Canvas2D keeps it), or `{ color, alpha }` as a protocol
 layer declares it: a `GPUTexture` of `host.gpu` with `TEXTURE_BINDING`, or a canvas, with

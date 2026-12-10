@@ -43,7 +43,7 @@ engine's licence is separate from any plugin's), and what it is built on.
 npx shaderera add text-glitch-titles     # copies src/type/titles.ts, and what it is built on
 npx shaderera add audio-beat-clock
 npx shaderera add font-ibm-plex-mono     # media: files under assets/
-npx shaderera add camera-keyframes look-vignette   # several at once: all of them, or none
+npx shaderera add camera-keyframes post-vignette   # several at once: all of them, or none
 ```
 
 - **A component, preset or media plugin** is copied into the project at the paths it lists.
@@ -125,7 +125,7 @@ version.
   retired templates), and `look` (decision 0026): data for the plugins in its `requires.items`
   (at least one), with a required `licence` and `source`. Add a look only when the person asks.
 - **Categories, for extensions, components, presets and looks:** Audio & Music, Analysis & Tracking,
-  Typography, Looks, Color, Compositing, Procedural & Particles, Transitions, Animation & Camera,
+  Typography, Post, Color, Compositing, Procedural & Particles, Transitions, Animation & Camera,
   Rendering, Layout & Formats, Assets & Rights.
 - **Categories, for media:** Music, Sound Effects, Fonts, 3D Models, Images.
 - **requires:** `shaderera` (a range), `extensions` (npm packages, installed and recorded),

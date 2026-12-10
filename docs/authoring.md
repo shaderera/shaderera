@@ -106,9 +106,9 @@ What is on the shelf:
   - `review-picture-reuse`: the shots that show a picture again, a crop or zoom of it counting;
   - `format-placement-specs`: what placements accept, with sources, as requirements.json data;
   - `asset-provenance`: where each outside file came from, the ASSETS.md table and the credits.
-- **Looks, motion and sound design** are added only when the person asks: `look-blur`,
-  `look-screen-passes`, `look-paper-edges`, `look-row-glitch`, `look-film-grain`,
-  `look-tonemap`, `look-vignette`, `text-scramble`, `text-glitch-titles`, `text-code-wall`,
+- **Looks, motion and sound design** are added only when the person asks: `post-blur`,
+  `post-screen-passes`, `post-paper-edges`, `post-row-glitch`, `post-film-grain`,
+  `color-tonemap`, `post-vignette`, `text-scramble`, `text-glitch-titles`, `text-code-wall`,
   `text-glyph-morph`, `motion-keyframes`, `camera-keyframes`, `camera-shake`, `camera-ken-burns`,
   `format-safe-areas`, `format-broadcast-slate`, `audio-hall-ending`, `audio-voice-repace`.
 - **Fonts:** `font-ibm-plex-mono`, `font-ibm-plex-sans`, `font-instrument-serif` and

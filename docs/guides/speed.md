@@ -22,7 +22,7 @@ command that prints nothing looks frozen.
   the same bytes.
 - **Per-pixel work on the GPU.** A pass over every pixel in JavaScript (`getImageData`, a loop,
   `putImageData`) cost 51 ms a 1080p frame on a quiet machine and 127 ms on a loaded one; the
-  same levels or grade in a WGSL pass over `host.gpu`, or a `look-*` plugin, costs well under one.
+  same levels or grade in a WGSL pass over `host.gpu`, or a `post-*` plugin, costs well under one.
   Footage and stills go on the GPU the same way ([below](#footage-and-stills-on-the-gpu)).
 - **Call a heavy WGSL function from one site.** The browser inlines every call, so a large
   function called from several places compiles once per place and a pipeline can take seconds

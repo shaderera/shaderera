@@ -15,7 +15,7 @@ its options as parameters, defaults that render well. Once added, a plugin is th
 code, to change freely.
 
 Plugins are named `<category>-<thing>`, so related ones sort together and the name says what it
-is: `analysis`, `asset`, `audio`, `camera`, `color`, `font`, `format`, `image`, `look`, `motion`, `render`, `review`,
+is: `analysis`, `asset`, `audio`, `camera`, `color`, `font`, `format`, `image`, `motion`, `post`, `render`, `review`,
 `text`.
 
 | Plugin | Type | What it does | From |
@@ -41,6 +41,7 @@ is: `analysis`, `asset`, `audio`, `camera`, `color`, `font`, `format`, `image`, 
 | `color-qualifier` | component | a hue, saturation and luma key to a soft 0–1 matte: ranges with their own smoothstep softness, hue wrapping at 360° and read as color-curves reads it, each range left out passing everything; WGSL and CPU with the same values; no shrink/grow | #568: a grade on one colour only (sky, skin, a product) |
 | `color-primary` | component | primary grading as numbers: the ASC CDL v1.2 (slope, offset, power, saturation, clamped as the spec does), exposure in stops, contrast around a pivot, white balance by Bradford from a Kelvin or xy white; WGSL and CPU with the same values, every default identity on 0–1 | #568: the balance pass every grade starts with |
 | `color-spaces` | component | a log working space and wide gamuts: ACEScct and ACEScc both ways, BT.1886, the camera logs (S-Log3, LogC3, LogC4, V-Log, Canon Log 3, F-Log2) and DaVinci Intermediate, and 3×3 matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1, the camera gamuts and DaVinci Wide Gamut through XYZ, with Bradford when the whites differ; WGSL and CPU with the same values | #568: a CDL graded on log values, and wide gamuts |
+| `color-tonemap` | component | linear light to display-referred colour through Khronos PBR Neutral or AgX, as WGSL functions and a CPU version with the same values | the Wallloom opening film's output shader |
 | `font-ibm-plex-mono` | media | IBM Plex Mono, OFL | opening film |
 | `font-ibm-plex-sans` | media | IBM Plex Sans, OFL | an in-house film |
 | `font-instrument-serif` | media | Instrument Serif, OFL | an in-house film |
@@ -53,24 +54,23 @@ is: `analysis`, `asset`, `audio`, `camera`, `color`, `font`, `format`, `image`, 
 | `image-optical-flow` | component | the motion between two pictures, per pixel, on the GPU: pyramidal Lucas-Kanade coarse to fine, an rgba16float texture of how far each pixel moved in px and how sure the measurement is; for motion blur from footage, retiming, smears and matching CG to a plate | #808: plumbing ported from RSMPS's optical flow, built ahead of a film (#812) |
 | `image-regions` | component | named regions of a photograph (mask, box, centre, the region that holds each) as analysis data; SAM 3.1 from words, or painted masks | a collage POC, 2026-10-14 |
 | `image-to-png` | component | WebP, AVIF, GIF and a video's frames converted to PNG once, beside the originals, pixels kept (ffmpeg) | split from `render-three-textures` |
-| `look-blur` | component | blur one frame, Gaussian, bokeh, directional or radial, by an amount from shapes, a map or depth: a sharp window, tilt-shift, depth of field | research: a poster's sharp window in a blurred world |
-| `look-film-grain` | component | film grain: Gaussian, sized, strongest in the mid-tones, mono or colour | split from `look-screen-passes` (0.2.0) |
-| `look-paper-edges` | component | a print on paper: cut out along any shape with a paper border, or a strip cut straight or torn, with white core and fibre | a collage POC, 2026-10-14 |
-| `look-row-glitch` | component | bands of rows thrown sideways, and a real pixel sort of runs of light, along rows or columns | split from `look-screen-passes` (0.2.0) |
-| `look-screen-passes` | component | the frame in another medium: ascii, halftone, dither, heat, contours, pixels, inverse; ink, paper, cell and palette as parameters | opening film |
-| `look-tonemap` | component | linear light to display-referred colour through Khronos PBR Neutral or AgX, as WGSL functions and a CPU version with the same values | the Wallloom opening film's output shader |
-| `look-vignette` | component | the edges towards black or a colour, in linear light, round, the frame's shape or a given ellipse | split from `look-screen-passes` (0.2.0) |
 | `motion-eases` | component | a 0–1 progress shaped: eases (a stateless spring, bezier), clamp, lerp, progress through a span, one envelope over hit times | split from `motion-keyframes`, `audio-beat-clock` and `camera-shake` |
 | `motion-keyframes` | component | values over time held between keys and eased into each, paths that flow through points | opening film |
 | `motion-lottie-read` | component | a Lottie file's keyframes read as written (frame rate, in and out points, layers, markers, each transform property's keys, holds and bezier handles), a property's value at t with the file's own curves and paths, and what it does not read (shapes, masks, expressions, effects) listed by where it is | ADR 0032: a reference handed over as a Lottie file is the spec |
 | `motion-gltf-clips` | component | a glTF file's animation clips read as written (each channel's target node, path, interpolation, key times and values as the accessors hold them), a channel's value at t by the glTF 2.0 spec (STEP, LINEAR with slerp for rotation, CUBICSPLINE Hermite), skins and morph targets reported as present; built on `render-gltf-read`'s accessor reader | ADR 0032: a reference handed over as a glTF file with clips is the spec |
 | `motion-random` | component | deterministic random numbers from a seed: a PCG hash of an integer, the same hash in WGSL (checked bit for bit on the GPU), and a seeded mulberry32 stream | seven films' mulberry32 and the PCG hash copied in `text-scramble`, `text-glyph-points` and `camera-shake` |
 | `motion-shot-list` | component | film time to shots: the shot or two on screen at t, local time and progress, the transition's progress, the source frame (floored, speed, freeze, reverse, exact at NTSC rates) and when each footage may be closed; draws nothing | five films' shot lists (taste-to-plugins, Wallloom opening, P(DOOM), zoom, procedural) |
+| `post-blur` | component | blur one frame, Gaussian, bokeh, directional or radial, by an amount from shapes, a map or depth: a sharp window, tilt-shift, depth of field | research: a poster's sharp window in a blurred world |
+| `post-film-grain` | component | film grain: Gaussian, sized, strongest in the mid-tones, mono or colour | split from `post-screen-passes` (0.2.0) |
+| `post-paper-edges` | component | a print on paper: cut out along any shape with a paper border, or a strip cut straight or torn, with white core and fibre | a collage POC, 2026-10-14 |
+| `post-row-glitch` | component | bands of rows thrown sideways, and a real pixel sort of runs of light, along rows or columns | split from `post-screen-passes` (0.2.0) |
+| `post-screen-passes` | component | the frame in another medium: ascii, halftone, dither, heat, contours, pixels, inverse; ink, paper, cell and palette as parameters | opening film |
+| `post-vignette` | component | the edges towards black or a colour, in linear light, round, the frame's shape or a given ellipse | split from `post-screen-passes` (0.2.0) |
 | `render-bvh` | component | ray queries against triangles on the GPU: a binned SAH tree from positions and indices, WGSL closest-hit and any-hit; no shading | the Wallloom opening film's path tracer, its traversal only |
-| `render-canvas-texture` | component | a Canvas2D canvas, or RGBA bytes, uploaded into a GPU texture of host.gpu for a WGSL pass, one texture per size reused; rgba8unorm, no colour conversion | the QA film's grain pass; replaced private copies in the five `look-*` passes |
+| `render-canvas-texture` | component | a Canvas2D canvas, or RGBA bytes, uploaded into a GPU texture of host.gpu for a WGSL pass, one texture per size reused; rgba8unorm, no colour conversion | the QA film's grain pass; replaced private copies in the five `post-*` passes |
 | `render-gaussian-splats` | component | 3D Gaussian splats (.splat, .ply) rendered on host.gpu with a deterministic depth sort, as a premultiplied layer | research for 0.1.0 |
 | `render-gltf-read` | component | glTF 2.0 (.gltf + .bin, or .glb) read into plain data: each primitive's typed arrays, its node's world matrix, its material as stated; refuses Draco and other required extensions by name | the Wallloom opening film, which wrote it twice |
-| `render-srgb` | component | the sRGB transfer functions (IEC 61966-2-1), display values to linear light and back, in WGSL and on the CPU with the same values | written in seven films; replaced private copies in `look-blur` and `look-vignette` |
+| `render-srgb` | component | the sRGB transfer functions (IEC 61966-2-1), display values to linear light and back, in WGSL and on the CPU with the same values | written in seven films; replaced private copies in `post-blur` and `post-vignette` |
 | `render-three-host` | component | three.js WebGPURenderer on host.gpu, deterministic, the frame as a GPU texture layer | product-studio's plumbing (no look) |
 | `render-three-textures` | component | images from `io.image` as three.js textures, the same pixels in Node and the browser, and atlases for many cards | product-studio's plumbing (no look) |
 | `review-av-timeline` | component | the sound as pictures and the picture's change per frame on one timeline; picture-to-sound offsets in ms | opening film's review method |

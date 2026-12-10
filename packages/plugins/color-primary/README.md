@@ -48,7 +48,7 @@ test checks it on the GPU. Every default is identity on 0–1; outside it the CD
 
 Where it goes. It works on whatever values it is given, and it converts no spaces. White balance,
 exposure and contrast are moves on scene-linear light: the film's light before the output
-transform (`look-tonemap`, then `toSrgb` from `render-srgb`). White-balance before anything
+transform (`color-tonemap`, then `toSrgb` from `render-srgb`). White-balance before anything
 clips: a clipped highlight, corrected, turns cyan. The CDL clamps to 0–1, as v1.2 does, so on
 scene-linear light it would clip everything past 1: use it on log-encoded values (a log working
 space, such as ACEScct, with your own curve in and out) or on display values 0–1.
