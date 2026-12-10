@@ -77,6 +77,8 @@ const TRANSFERS: { [k in NonNullable<FootageSpace['transfer']>]: true } = {
   logc4: true,
   vlog: true,
   clog3: true,
+  flog2: true,
+  davinci: true,
 }
 const GAMUTS: { [k in NonNullable<FootageSpace['gamut']>]: true } = {
   rec709: true,
@@ -88,6 +90,8 @@ const GAMUTS: { [k in NonNullable<FootageSpace['gamut']>]: true } = {
   awg4: true,
   vgamut: true,
   cinemagamut: true,
+  fgamut: true,
+  dwg: true,
 }
 
 /**

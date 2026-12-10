@@ -2,7 +2,7 @@
   "name": "color-spaces",
   "type": "component",
   "title": "Color Spaces",
-  "description": "A log working space and wide gamuts: ACEScct and ACEScc both ways, BT.1886, the camera logs (S-Log3, LogC3, LogC4, V-Log, Canon Log 3), and 3×3 matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1 and the camera gamuts, with Bradford when the whites differ; WGSL and CPU with the same values",
+  "description": "A log working space and wide gamuts: ACEScct and ACEScc both ways, BT.1886, the camera logs (S-Log3, LogC3, LogC4, V-Log, Canon Log 3, F-Log2) and DaVinci Intermediate, and 3×3 matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1, the camera gamuts and DaVinci Wide Gamut, with Bradford when the whites differ; WGSL and CPU with the same values",
   "category": "Color",
   "tags": [
     "aces",
@@ -20,6 +20,10 @@
     "logc",
     "v-log",
     "canon log",
+    "f-log2",
+    "f-gamut",
+    "davinci intermediate",
+    "davinci wide gamut",
     "camera log",
     "gamut",
     "log",
@@ -30,7 +34,7 @@
     "shader",
     "wgsl"
   ],
-  "version": "0.2.0",
+  "version": "0.3.0",
   "licence": "MIT",
   "requires": { "items": { "color-primary": "^0.1.1" } },
   "files": ["src/color/spaces.ts", "src/color/spaces.wgsl.ts"]

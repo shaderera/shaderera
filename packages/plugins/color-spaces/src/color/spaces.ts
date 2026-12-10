@@ -1,8 +1,8 @@
 // Colour spaces on the CPU, the same values spaces.wgsl.ts gives in a shader: the ACEScct and
-// ACEScc log curves, BT.1886 and the camera log curves, one channel at a time, and the 3×3 gamut
-// matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1 and the camera gamuts, through
-// CIE XYZ, with a Bradford adaptation when the whites differ. The matrix helpers are
-// color-primary's.
+// ACEScc log curves, BT.1886, the camera log curves and DaVinci Intermediate, one channel at a
+// time, and the 3×3 gamut matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1, the
+// camera gamuts and DaVinci Wide Gamut, through CIE XYZ, with a Bradford adaptation when the
+// whites differ. The matrix helpers are color-primary's.
 
 import { applyMatrix, bradford, D65, inverse, type Mat3, mul } from './primary.ts'
 
@@ -109,13 +109,45 @@ export const linearToClog3 = (v: number) => {
       : 0.36726845 * Math.log10(14.98325 * x + 1) + 0.12240537
 }
 
-/** Each camera curve's decoding, by the transfer name a film declares (`clip.space.transfer`). */
+/**
+ * Fujifilm F-Log2 to linear light (Fujifilm’s F-Log2 data sheet, Ver.1.1): log10 above code
+ * value 0.100687, a line below.
+ */
+export const flog2ToLinear = (v: number) =>
+  v >= 0.100686685370811
+    ? (10 ** ((v - 0.384316) / 0.245281) - 0.064829) / 5.555556
+    : (v - 0.092864) / 8.799461
+
+/** Linear light to Fujifilm F-Log2: log10 above 0.000889; 0 is code 95, 18% grey 400, 90% 570. */
+export const linearToFlog2 = (v: number) =>
+  v >= 0.000889
+    ? 0.245281 * Math.log10(5.555556 * v + 0.064829) + 0.384316
+    : 8.799461 * v + 0.092864
+
+/**
+ * DaVinci Intermediate to linear light (Blackmagic’s DaVinci Wide Gamut Intermediate white
+ * paper): log2 above 0.02740668, a line below. It is not a camera’s curve: its values are the
+ * 0–1 a grade gives, not 10-bit codes.
+ */
+export const davinciToLinear = (v: number) =>
+  v > 0.02740668 ? 2 ** (v / 0.07329248 - 7) - 0.0075 : v / 10.44426855
+
+/** Linear light to DaVinci Intermediate: log2 above 0.00262409; 0 is 0, 18% grey 0.336043. */
+export const linearToDavinci = (v: number) =>
+  v > 0.00262409 ? (Math.log2(v + 0.0075) + 7) * 0.07329248 : v * 10.44426855
+
+/**
+ * Each log curve's decoding (the cameras' and DaVinci Intermediate), by the transfer name a film
+ * declares (`clip.space.transfer`).
+ */
 export const TO_LINEAR = {
   slog3: slog3ToLinear,
   logc3: logc3ToLinear,
   logc4: logc4ToLinear,
   vlog: vlogToLinear,
   clog3: clog3ToLinear,
+  flog2: flog2ToLinear,
+  davinci: davinciToLinear,
 } as const
 
 /** A gamut: its red, green and blue primaries and its white, CIE 1931 xy. */
@@ -148,6 +180,10 @@ export const GAMUTS = {
   vgamut: { red: [0.73, 0.28], green: [0.165, 0.84], blue: [0.1, -0.03], white: D65 },
   /** Canon Cinema Gamut. */
   cinemagamut: { red: [0.74, 0.27], green: [0.17, 1.14], blue: [0.08, -0.1], white: D65 },
+  /** Fujifilm F-Gamut (F-Log2’s): BT.2020’s primaries, as the data sheet gives them. */
+  fgamut: { red: [0.708, 0.292], green: [0.17, 0.797], blue: [0.131, 0.046], white: D65 },
+  /** DaVinci Wide Gamut (Blackmagic, DaVinci Intermediate’s). */
+  dwg: { red: [0.8, 0.313], green: [0.1682, 0.9877], blue: [0.079, -0.1155], white: D65 },
 } as const satisfies Record<string, Gamut>
 
 export type GamutName = keyof typeof GAMUTS

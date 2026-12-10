@@ -1,4 +1,4 @@
-A log working space and wide gamuts: the ACEScct and ACEScc curves both ways, BT.1886 and the camera log curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3), as WGSL functions for your own shader and a CPU version that gives the same values, and the 3×3 matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1 and the cameras' gamuts.
+A log working space and wide gamuts: the ACEScct and ACEScc curves both ways, BT.1886, the camera log curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3, F-Log2) and DaVinci Intermediate, as WGSL functions for your own shader and a CPU version that gives the same values, and the 3×3 matrices between Rec.709, Rec.2020, P3-D65, ACES AP0 and AP1, the cameras' gamuts and DaVinci Wide Gamut.
 
 ```ts
 import { toMat3x3f } from './color/primary.ts'
@@ -34,7 +34,10 @@ const code = /* wgsl */ `${PRIMARY_WGSL}${SPACES_WGSL}
   `logc3ToLinear` and `linearToLogc3` (ARRI LogC3), `logc4ToLinear` and `linearToLogc4` (ARRI
   LogC4), `vlogToLinear` and `linearToVlog` (Panasonic V-Log), `clog3ToLinear` and
   `linearToClog3` (Canon Log 3, Canon's linear times 0.9, as the ACES IDTs scale it, so 18% grey
-  is code 351). For these five transfers the decoder in WGSL is
+  is code 351), `flog2ToLinear` and `linearToFlog2` (Fujifilm F-Log2: 0 is code 95, 18% grey
+  400, 90% white 570), and `davinciToLinear` and `linearToDavinci` (DaVinci Intermediate,
+  Blackmagic's grading log: 0 is 0, 18% grey 0.336043, linear 100 is 1). For these seven
+  transfers the decoder in WGSL is
   `${clip.space.transfer}ToLinear`, and on the CPU `TO_LINEAR[transfer]`; `bt709`, `srgb`, `pq`
   and `hlg` have none here, so check `transfer in TO_LINEAR` first.
 - `logc3` is LogC3 at EI 800 only: other EIs have other curves.
@@ -43,7 +46,8 @@ const code = /* wgsl */ `${PRIMARY_WGSL}${SPACES_WGSL}
   `rec2020` (BT.2020), `p3d65` (P3 with D65, Display P3's), `ap0` (ACES2065-1) and `ap1`
   (ACEScg, ACEScct and ACEScc), from S-2014-004, and the cameras' with D65: `sgamut3` and
   `sgamut3cine` (Sony), `awg3` and `awg4` (ARRI Wide Gamut 3 and 4), `vgamut` (Panasonic) and
-  `cinemagamut` (Canon). A gamut of your own is `{ red, green, blue, white }` in xy.
+  `cinemagamut` (Canon), `fgamut` (Fujifilm F-Gamut, BT.2020's primaries) and `dwg` (DaVinci
+  Wide Gamut). A gamut of your own is `{ red, green, blue, white }` in xy.
 - `gamutMatrix(from, to)` (CPU): one gamut's linear RGB to another's, through XYZ, with a Bradford
   adaptation when the whites differ: the ACES white (0.32168, 0.33767) is not D65, and Bradford
   is the CAT the ACES configs use. `toMat3x3f` (from `color-primary`) lays it out for a uniform;
@@ -56,7 +60,9 @@ Code values. The camera curves take a 10-bit code / 1023, the stored sample, whi
 vendors give them (S-Log3's 18% grey is code 420). `videoTexture(device, clip, { bits: 10 })`
 gives R'G'B' 0–1 for the nominal range (64–940 in a limited-range file), so for a limited-range
 file (`clip.colour.range` is `limited`, most camera files) the code value is
-`(876 * v + 64) / 1023`, within half a code; for a full-range file it is `v` itself. Decode first, then the matrix:
+`(876 * v + 64) / 1023`, within half a code; for a full-range file it is `v` itself. DaVinci
+Intermediate has no codes: its values are the 0–1 a grade or a render out of Resolve gives, so
+decode `v` itself. Decode first, then the matrix:
 
 ```wgsl
 let v = textureLoad(footage, xy, 0).rgb;               // limited range, from videoTexture
@@ -69,7 +75,16 @@ ACEScc against the specs' values, their breakpoints and round trips; AP0 and AP1
 S-2014-004; Rec.709 to AP0 against the matrix OpenColorIO publishes; Rec.709 to Rec.2020 against
 BT.2087, and back against BT.2407; each camera curve against its vendor's code values (S-Log3:
 95, 420 and 598 for 0, 18% and 90%), against OpenColorIO 2.6's built-ins and round trips; and
-each camera gamut against the primaries OpenColorIO's camera matrices imply.
+each camera gamut against the primaries OpenColorIO's camera matrices imply; F-Log2 and DaVinci
+Intermediate against the values the documents below print (F-Log2: 95, 400 and 570; DaVinci
+Intermediate: its table from linear -0.01 to 100) and colour-science's, and round trips; F-Gamut
+as BT.2020, and DaVinci Wide Gamut against the white paper's matrices to and from XYZ.
+
+Sources for F-Log2 and DaVinci Intermediate: Fujifilm, *F-Log2 Data Sheet* Ver.1.1
+(https://dl.fujifilm-x.com/technical-data/F-Log2_DataSheet_E_Ver.1.1.pdf), the curve and F-Gamut;
+Blackmagic Design, *DaVinci Resolve 17 Wide Gamut Intermediate* v1.1, August 2021
+(https://documents.blackmagicdesign.com/InformationNotes/DaVinci_Resolve_17_Wide_Gamut_Intermediate.pdf),
+the curve and DaVinci Wide Gamut.
 
 Where it goes. Matrices work on linear light only, never on log or display values. A grade in a
 log working space: linear Rec.709 into AP1, `linearToAcescct`, the CDL from `color-primary`

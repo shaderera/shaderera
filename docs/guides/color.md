@@ -20,7 +20,7 @@ measurement.
 | A `.cc`, `.ccc` or `.cdl` file from a colourist, and sending a grade back as one | `color-cdl-files` (its numbers go into `color-primary`'s `cdl`) |
 | Master and RGB curves, hue vs saturation, hue vs hue | `color-curves` |
 | A grade that touches one colour only (a sky, skin, a product) | `color-qualifier`: a soft matte to mix the grade through |
-| Footage in S-Log3, LogC3, LogC4, V-Log or Canon Log 3; a log working space (ACEScct); converting between Rec.709, Rec.2020, P3 and the ACES and camera gamuts | `color-spaces` |
+| Footage in S-Log3, LogC3, LogC4, V-Log, Canon Log 3 or F-Log2; a log working space (ACEScct) or DaVinci Intermediate; converting between Rec.709, Rec.2020, P3, the ACES and camera gamuts and DaVinci Wide Gamut | `color-spaces` |
 | sRGB display values to linear light and back | `render-srgb` |
 
 ## Order
