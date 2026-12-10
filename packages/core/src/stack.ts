@@ -81,7 +81,7 @@ export const lightChecked = (layers: readonly Layer[], range: Range): readonly L
       )
     if (range === 'sdr')
       throw new Error(
-        `${named} declares ${transfer} light, and this render is SDR: map the light down to SDR in the film (its own code or look-tonemap) for range sdr; light passes only in an hdr10 render.`,
+        `${named} declares ${transfer} light, and this render is SDR: map the light down to SDR in the film (its own code or color-tonemap) for range sdr; light passes only in an hdr10 render.`,
       )
   }
   return layers

@@ -19,7 +19,7 @@ npx shaderera search "glitch titles"           # full-text over names, descripti
 npx shaderera search widenFov --type component # also --category c, --tag x, --json
 npx shaderera info text-glitch-titles          # licence, what it copies and is built on, README
 npx shaderera add text-glitch-titles           # copies its files, and what it is built on
-npx shaderera add camera-keyframes look-vignette  # several at once: all of them, or none
+npx shaderera add camera-keyframes post-vignette  # several at once: all of them, or none
 npx shaderera add @shaderera/music@^0.1        # a package plugin: installed, and required
 npx shaderera remove @shaderera/music          # uninstalled, and no longer required
 npx shaderera publish path/to/plugin path/to/other --site <folder>

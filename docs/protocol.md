@@ -100,7 +100,7 @@ A Frame is one Layer or a flat array of Layers; nesting is not part of the proto
   carries: `linear` is BT.2100's FP16 scale (1.0 is 203 cd/m²), `pq` is PQ code values from 0 to
   1, in BT.709 or BT.2020 primaries. A `light` on any other layer is an error, and so is one in an
   SDR render (`host.range` is `sdr`), naming the layer: the film maps its own light down to SDR
-  there, with its own code or the `look-tonemap` plugin, and the host never clamps it.
+  there, with its own code or the `color-tonemap` plugin, and the host never clamps it.
 - **`name`** labels the layer, **`final: false`** marks a progressive preview, and **`depth`**
   places its pixels ([below](#progressive-and-depth)). None of these is creative structure.
 - In the Node host a layer is a canvas, RGBA bytes or a `GPUTexture`; `ImageBitmap` and

@@ -59,7 +59,7 @@ What it does not do, and what does:
 - Mixing the grade through the matte is your shader's own: `mix(c, graded, m)`.
 - An area or a window: multiply the matte by an `image-regions` mask (`maskOf`) in your shader,
   so no window plugin is needed.
-- A cleaner matte: blur it with `look-blur`, rendered to a texture first. Shrinking or growing
+- A cleaner matte: blur it with `post-blur`, rendered to a texture first. Shrinking or growing
   it is not here: that reads each pixel's neighbours, a second pass and another job.
 
 This does one job: one pixel in, one matte value out. For a soft key the WGSL and the CPU agree

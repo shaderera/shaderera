@@ -26,6 +26,7 @@
           "camera-ken-burns",
           "camera-keyframes",
           "camera-shake",
+          "color-tonemap",
           "font-ibm-plex-mono",
           "font-ibm-plex-sans",
           "font-instrument-serif",
@@ -38,19 +39,18 @@
           "image-optical-flow",
           "image-regions",
           "image-to-png",
-          "look-blur",
-          "look-film-grain",
-          "look-paper-edges",
-          "look-row-glitch",
-          "look-screen-passes",
-          "look-tonemap",
-          "look-vignette",
           "motion-eases",
           "motion-gltf-clips",
           "motion-keyframes",
           "motion-lottie-read",
           "motion-random",
           "motion-shot-list",
+          "post-blur",
+          "post-film-grain",
+          "post-paper-edges",
+          "post-row-glitch",
+          "post-screen-passes",
+          "post-vignette",
           "render-bvh",
           "render-canvas-texture",
           "render-gaussian-splats",
@@ -70,7 +70,7 @@
           "text-scramble",
           "text-timed-cues"
         ],
-        "default": "look-screen-passes"
+        "default": "post-screen-passes"
       },
       "state": {
         "title": "State (see the plugin's preview/preview.json)",
@@ -220,6 +220,27 @@
         "state": "impact"
       }
     },
+    "color-tonemap": {
+      "label": "color-tonemap · all",
+      "params": {
+        "item": "color-tonemap",
+        "state": "all"
+      }
+    },
+    "color-tonemap.neutral": {
+      "label": "color-tonemap · neutral",
+      "params": {
+        "item": "color-tonemap",
+        "state": "neutral"
+      }
+    },
+    "color-tonemap.agx": {
+      "label": "color-tonemap · agx",
+      "params": {
+        "item": "color-tonemap",
+        "state": "agx"
+      }
+    },
     "font-ibm-plex-mono": {
       "label": "font-ibm-plex-mono",
       "params": {
@@ -318,195 +339,6 @@
         "state": "default"
       }
     },
-    "look-blur": {
-      "label": "look-blur · all",
-      "params": {
-        "item": "look-blur",
-        "state": "all"
-      }
-    },
-    "look-blur.gaussian": {
-      "label": "look-blur · gaussian",
-      "params": {
-        "item": "look-blur",
-        "state": "gaussian"
-      }
-    },
-    "look-blur.bokeh": {
-      "label": "look-blur · bokeh",
-      "params": {
-        "item": "look-blur",
-        "state": "bokeh"
-      }
-    },
-    "look-blur.directional": {
-      "label": "look-blur · directional",
-      "params": {
-        "item": "look-blur",
-        "state": "directional"
-      }
-    },
-    "look-blur.radial": {
-      "label": "look-blur · radial",
-      "params": {
-        "item": "look-blur",
-        "state": "radial"
-      }
-    },
-    "look-film-grain": {
-      "label": "look-film-grain · all",
-      "params": {
-        "item": "look-film-grain",
-        "state": "all"
-      }
-    },
-    "look-film-grain.fine": {
-      "label": "look-film-grain · fine",
-      "params": {
-        "item": "look-film-grain",
-        "state": "fine"
-      }
-    },
-    "look-film-grain.coarse": {
-      "label": "look-film-grain · coarse",
-      "params": {
-        "item": "look-film-grain",
-        "state": "coarse"
-      }
-    },
-    "look-film-grain.colour": {
-      "label": "look-film-grain · colour",
-      "params": {
-        "item": "look-film-grain",
-        "state": "colour"
-      }
-    },
-    "look-paper-edges": {
-      "label": "look-paper-edges",
-      "params": {
-        "item": "look-paper-edges",
-        "state": "default"
-      }
-    },
-    "look-row-glitch": {
-      "label": "look-row-glitch · all",
-      "params": {
-        "item": "look-row-glitch",
-        "state": "all"
-      }
-    },
-    "look-row-glitch.shift": {
-      "label": "look-row-glitch · shift",
-      "params": {
-        "item": "look-row-glitch",
-        "state": "shift"
-      }
-    },
-    "look-row-glitch.sort": {
-      "label": "look-row-glitch · sort",
-      "params": {
-        "item": "look-row-glitch",
-        "state": "sort"
-      }
-    },
-    "look-row-glitch.columns": {
-      "label": "look-row-glitch · columns",
-      "params": {
-        "item": "look-row-glitch",
-        "state": "columns"
-      }
-    },
-    "look-screen-passes": {
-      "label": "look-screen-passes · all",
-      "params": {
-        "item": "look-screen-passes",
-        "state": "all"
-      }
-    },
-    "look-screen-passes.ascii": {
-      "label": "look-screen-passes · ascii",
-      "params": {
-        "item": "look-screen-passes",
-        "state": "ascii"
-      }
-    },
-    "look-screen-passes.halftone": {
-      "label": "look-screen-passes · halftone",
-      "params": {
-        "item": "look-screen-passes",
-        "state": "halftone"
-      }
-    },
-    "look-screen-passes.off": {
-      "label": "look-screen-passes · off",
-      "params": {
-        "item": "look-screen-passes",
-        "state": "off"
-      }
-    },
-    "look-tonemap": {
-      "label": "look-tonemap · all",
-      "params": {
-        "item": "look-tonemap",
-        "state": "all"
-      }
-    },
-    "look-tonemap.neutral": {
-      "label": "look-tonemap · neutral",
-      "params": {
-        "item": "look-tonemap",
-        "state": "neutral"
-      }
-    },
-    "look-tonemap.agx": {
-      "label": "look-tonemap · agx",
-      "params": {
-        "item": "look-tonemap",
-        "state": "agx"
-      }
-    },
-    "look-vignette": {
-      "label": "look-vignette · all",
-      "params": {
-        "item": "look-vignette",
-        "state": "all"
-      }
-    },
-    "look-vignette.round": {
-      "label": "look-vignette · round",
-      "params": {
-        "item": "look-vignette",
-        "state": "round"
-      }
-    },
-    "look-vignette.hard": {
-      "label": "look-vignette · hard",
-      "params": {
-        "item": "look-vignette",
-        "state": "hard"
-      }
-    },
-    "look-vignette.centre": {
-      "label": "look-vignette · centre",
-      "params": {
-        "item": "look-vignette",
-        "state": "centre"
-      }
-    },
-    "look-vignette.white": {
-      "label": "look-vignette · white",
-      "params": {
-        "item": "look-vignette",
-        "state": "white"
-      }
-    },
-    "look-vignette.spotlight": {
-      "label": "look-vignette · spotlight",
-      "params": {
-        "item": "look-vignette",
-        "state": "spotlight"
-      }
-    },
     "motion-eases": {
       "label": "motion-eases",
       "params": {
@@ -547,6 +379,174 @@
       "params": {
         "item": "motion-shot-list",
         "state": "default"
+      }
+    },
+    "post-blur": {
+      "label": "post-blur · all",
+      "params": {
+        "item": "post-blur",
+        "state": "all"
+      }
+    },
+    "post-blur.gaussian": {
+      "label": "post-blur · gaussian",
+      "params": {
+        "item": "post-blur",
+        "state": "gaussian"
+      }
+    },
+    "post-blur.bokeh": {
+      "label": "post-blur · bokeh",
+      "params": {
+        "item": "post-blur",
+        "state": "bokeh"
+      }
+    },
+    "post-blur.directional": {
+      "label": "post-blur · directional",
+      "params": {
+        "item": "post-blur",
+        "state": "directional"
+      }
+    },
+    "post-blur.radial": {
+      "label": "post-blur · radial",
+      "params": {
+        "item": "post-blur",
+        "state": "radial"
+      }
+    },
+    "post-film-grain": {
+      "label": "post-film-grain · all",
+      "params": {
+        "item": "post-film-grain",
+        "state": "all"
+      }
+    },
+    "post-film-grain.fine": {
+      "label": "post-film-grain · fine",
+      "params": {
+        "item": "post-film-grain",
+        "state": "fine"
+      }
+    },
+    "post-film-grain.coarse": {
+      "label": "post-film-grain · coarse",
+      "params": {
+        "item": "post-film-grain",
+        "state": "coarse"
+      }
+    },
+    "post-film-grain.colour": {
+      "label": "post-film-grain · colour",
+      "params": {
+        "item": "post-film-grain",
+        "state": "colour"
+      }
+    },
+    "post-paper-edges": {
+      "label": "post-paper-edges",
+      "params": {
+        "item": "post-paper-edges",
+        "state": "default"
+      }
+    },
+    "post-row-glitch": {
+      "label": "post-row-glitch · all",
+      "params": {
+        "item": "post-row-glitch",
+        "state": "all"
+      }
+    },
+    "post-row-glitch.shift": {
+      "label": "post-row-glitch · shift",
+      "params": {
+        "item": "post-row-glitch",
+        "state": "shift"
+      }
+    },
+    "post-row-glitch.sort": {
+      "label": "post-row-glitch · sort",
+      "params": {
+        "item": "post-row-glitch",
+        "state": "sort"
+      }
+    },
+    "post-row-glitch.columns": {
+      "label": "post-row-glitch · columns",
+      "params": {
+        "item": "post-row-glitch",
+        "state": "columns"
+      }
+    },
+    "post-screen-passes": {
+      "label": "post-screen-passes · all",
+      "params": {
+        "item": "post-screen-passes",
+        "state": "all"
+      }
+    },
+    "post-screen-passes.ascii": {
+      "label": "post-screen-passes · ascii",
+      "params": {
+        "item": "post-screen-passes",
+        "state": "ascii"
+      }
+    },
+    "post-screen-passes.halftone": {
+      "label": "post-screen-passes · halftone",
+      "params": {
+        "item": "post-screen-passes",
+        "state": "halftone"
+      }
+    },
+    "post-screen-passes.off": {
+      "label": "post-screen-passes · off",
+      "params": {
+        "item": "post-screen-passes",
+        "state": "off"
+      }
+    },
+    "post-vignette": {
+      "label": "post-vignette · all",
+      "params": {
+        "item": "post-vignette",
+        "state": "all"
+      }
+    },
+    "post-vignette.round": {
+      "label": "post-vignette · round",
+      "params": {
+        "item": "post-vignette",
+        "state": "round"
+      }
+    },
+    "post-vignette.hard": {
+      "label": "post-vignette · hard",
+      "params": {
+        "item": "post-vignette",
+        "state": "hard"
+      }
+    },
+    "post-vignette.centre": {
+      "label": "post-vignette · centre",
+      "params": {
+        "item": "post-vignette",
+        "state": "centre"
+      }
+    },
+    "post-vignette.white": {
+      "label": "post-vignette · white",
+      "params": {
+        "item": "post-vignette",
+        "state": "white"
+      }
+    },
+    "post-vignette.spotlight": {
+      "label": "post-vignette · spotlight",
+      "params": {
+        "item": "post-vignette",
+        "state": "spotlight"
       }
     },
     "render-bvh": {

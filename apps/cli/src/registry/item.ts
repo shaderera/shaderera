@@ -24,7 +24,7 @@ const WORK = [
   'Audio & Music',
   'Analysis & Tracking',
   'Typography',
-  'Looks',
+  'Post',
   'Color',
   'Compositing',
   'Procedural & Particles',

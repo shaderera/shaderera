@@ -89,7 +89,7 @@ the curve and DaVinci Wide Gamut.
 Where it goes. Matrices work on linear light only, never on log or display values. A grade in a
 log working space: linear Rec.709 into AP1, `linearToAcescct`, the CDL from `color-primary`
 (it clamps to 0–1, which suits ACEScct), `acescctToLinear`, back to Rec.709, then the
-output transform (`look-tonemap`, `toSrgb` from `render-srgb`). Light that leaves the Rec.709
+output transform (`color-tonemap`, `toSrgb` from `render-srgb`). Light that leaves the Rec.709
 gamut on the way back is negative in a channel: the output transform clips it. Grade with the CDL
 on ACEScct, not ACEScc: ACEScc goes below 0 under linear 0.0012, and the CDL's clamp at 0 lifts
 those shadows even with an identity grade.

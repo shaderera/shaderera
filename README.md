@@ -143,7 +143,7 @@ They come from [`plugins/shaderera/`](plugins/shaderera/), and there is one copy
 the Claude Code plugin's, or the one `npx skills add` writes. A new project holds none, so an
 update reaches every project. The skills never pick a look for
 your film. They add **plumbing** on their own (music analysis, three.js on the host's GPU, image
-decoding), because that carries no taste, and looks, motion and sound design only when you ask.
+decoding), because that carries no taste, and post passes, motion and sound design only when you ask.
 
 ## Plugins
 
@@ -151,7 +151,7 @@ Plugins are code that earlier films proved, like npm for clips. `add` copies a p
 into your project, where it becomes your code to change. Shaderera's own plugins are built from
 [`packages/plugins/`](packages/plugins/README.md), MIT, named `<category>-<thing>`:
 `audio-beat-clock`, `camera-keyframes`, `format-safe-areas`, `render-three-host`,
-`text-glitch-titles`, `look-screen-passes`, four fonts, and more.
+`text-glitch-titles`, `post-screen-passes`, four fonts, and more.
 
 `shaderera` reads Shaderera's own at `https://shaderera.com/r` unless you point it elsewhere. In a
 film:

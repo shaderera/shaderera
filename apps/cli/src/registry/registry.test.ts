@@ -39,17 +39,14 @@ test('a label: what makes it unusable throws, what is merely unusual warns', () 
   assert.throws(
     () =>
       checkItem(
-        { name: 'x', type: 'plugin', category: 'Looks', version: '1.0.0', licence: 'MIT' },
+        { name: 'x', type: 'plugin', category: 'Post', version: '1.0.0', licence: 'MIT' },
         'x',
       ),
     /type must be/,
   )
   assert.throws(
     () =>
-      checkItem(
-        { name: 'x', type: 'preset', category: 'Looks', version: '1', licence: 'MIT' },
-        'x',
-      ),
+      checkItem({ name: 'x', type: 'preset', category: 'Post', version: '1', licence: 'MIT' }, 'x'),
     /not x\.y\.z/,
   )
   assert.throws(
@@ -58,7 +55,7 @@ test('a label: what makes it unusable throws, what is merely unusual warns', () 
         {
           name: 'x',
           type: 'preset',
-          category: 'Looks',
+          category: 'Post',
           version: '1.0.0',
           licence: 'MIT',
           files: ['../up'],
@@ -313,7 +310,7 @@ const piece = (name: string, files: string[], more: { [key: string]: unknown } =
     'shaderera.item.json': {
       name,
       type: 'component',
-      category: 'Looks',
+      category: 'Post',
       version: '0.1.0',
       licence: 'MIT',
       files,
@@ -326,7 +323,7 @@ test('a package name or range that is not one never reaches an npm command line'
   const label = (packages: { [name: string]: string }) => ({
     name: 'x',
     type: 'component',
-    category: 'Looks',
+    category: 'Post',
     version: '1.0.0',
     licence: 'MIT',
     files: ['a.ts'],
@@ -461,7 +458,7 @@ test('an item name never starts with a dot, so it stays inside items/', () => {
     assert.throws(
       () =>
         checkItem(
-          { name, type: 'preset', category: 'Looks', version: '1.0.0', licence: 'MIT' },
+          { name, type: 'preset', category: 'Post', version: '1.0.0', licence: 'MIT' },
           'x',
         ),
       /not a package-style name/,
@@ -473,7 +470,7 @@ test('an item name never has "__", the folder @scope/name is kept in', () => {
     assert.throws(
       () =>
         checkItem(
-          { name, type: 'preset', category: 'Looks', version: '1.0.0', licence: 'MIT' },
+          { name, type: 'preset', category: 'Post', version: '1.0.0', licence: 'MIT' },
           'x',
         ),
       /"__"/,
@@ -483,7 +480,7 @@ test('an item name never has "__", the folder @scope/name is kept in', () => {
       {
         name: '@team/titles_v2',
         type: 'preset',
-        category: 'Looks',
+        category: 'Post',
         version: '1.0.0',
         licence: 'MIT',
       },
@@ -502,7 +499,7 @@ test('a file entry that is the plugin folder itself is refused at publish and at
       'shaderera.item.json': {
         name: 'looks-whole',
         type: 'component',
-        category: 'Looks',
+        category: 'Post',
         version: '0.2.0',
         licence: 'MIT',
         files: [f],
