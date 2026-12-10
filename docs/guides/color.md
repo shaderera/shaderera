@@ -16,7 +16,7 @@ measurement.
 |---|---|
 | Read a frame as numbers: levels, clipping, balance by tonal band, vectorscope, skin hue | `analysis-scopes` |
 | Exposure in stops, contrast around a pivot, white balance from Kelvin or a grey card, the ASC CDL | `color-primary` |
-| A `.cube` LUT the person gives (from Resolve, bought, exported), and writing one back | `color-lut` |
+| A `.cube` LUT or HaldCLUT image the person gives (from Resolve, bought, exported), and writing one back | `color-lut` |
 | A `.cc`, `.ccc` or `.cdl` file from a colourist, and sending a grade back as one | `color-cdl-files` (its numbers go into `color-primary`'s `cdl`) |
 | Master and RGB curves, hue vs saturation, hue vs hue | `color-curves` |
 | A grade that touches one colour only (a sky, skin, a product) | `color-qualifier`: a soft matte to mix the grade through |

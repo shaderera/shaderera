@@ -1,7 +1,7 @@
-A `.cube` LUT read, applied and written: a grade made in Resolve, bought or exported, in your own shader with tetrahedral interpolation, and a CPU version that gives the same values.
+A `.cube` LUT or a HaldCLUT image read, a LUT applied and written: a grade made in Resolve, bought or exported, in your own shader with tetrahedral interpolation, and a CPU version that gives the same values.
 
 ```ts
-import { applyLut, lutTexture, readCube, writeCube } from './color/lut.ts'
+import { applyLut, lutTexture, readCube, readHald, writeCube } from './color/lut.ts'
 import { LUT_WGSL } from './color/lut.wgsl.ts'
 
 // once: the file into a LUT, the LUT into a texture of host.gpu
@@ -26,6 +26,11 @@ const text = writeCube(lut)
   `LUT_3D_INPUT_RANGE` too), `#` comments. A bad file throws and says what is wrong: no size, a
   size out of range, the wrong number of rows, a row that is not three numbers. A file with both
   sizes (a 1D shaper before a 3D table) is not read.
+- `readHald(pixels, width, height)`: a HaldCLUT image, decoded by `host.io.image`, to the same
+  3D LUT: `const { data, width, height } = await host.io.image('luts/film.png'); readHald(data, width, height)`.
+  A level L Hald is a square L³ × L³ image (512 × 512 for level 8) and gives an L² LUT (64³); red
+  fastest, as the Hald spec. 8 or 16 bits a channel. Another size throws and says why. Decode the
+  PNG with `io.image` at full size, never with `maxSize`, which would blend the entries.
 - `writeCube(lut)`: the LUT back to `.cube` text. Reading it again gives the same LUT.
 - `applyLut(lut, [r, g, b])`: a colour through the LUT, clamped to its domain first. 3D:
   tetrahedral, the cell cut into six tetrahedra along its grey diagonal. 1D: each channel linear
@@ -35,8 +40,9 @@ const text = writeCube(lut)
 - `lut3d(lut, c, domainMin, domainMax)` and `lut1d(…)` in WGSL, the same as `applyLut`.
 
 The LUT's input and output spaces are its author's: a LUT made for log footage wants log in, and
-one that gives display values gives display values out. The plugin converts no spaces; convert
-before and after it in your own shader. No LUT ships with it.
+one that gives display values gives display values out. Most Halds (the open film-emulation sets)
+are sRGB display in and out, so they go where a display LUT goes, below. The plugin converts no
+spaces; convert before and after it in your own shader. No LUT and no Hald ships with it.
 
 Where it goes in a film that works in linear light: a display LUT (most creative LUTs, Rec.709 in
 and out) goes after the tone map (`look-tonemap`) and `toSrgb` (`render-srgb`), and nothing

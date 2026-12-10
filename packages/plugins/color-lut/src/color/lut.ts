@@ -1,7 +1,8 @@
 // .cube LUTs (the Adobe and Resolve format) read into plain data and written back, and applied on
 // the CPU with the same values lut.wgsl.ts gives in a shader: tetrahedral for a 3D table, linear
-// per channel for a 1D one. The LUT's input and output spaces are its author's; nothing here
-// converts them. lutTexture puts a LUT on the GPU for the WGSL.
+// per channel for a 1D one. readHald reads a decoded HaldCLUT image into the same LUT. The LUT's
+// input and output spaces are its author's; nothing here converts them. lutTexture puts a LUT on
+// the GPU for the WGSL.
 
 type Rgb = readonly [number, number, number]
 
@@ -86,6 +87,37 @@ export const readCube = (text: string): Lut => {
     domainMax,
     table: new Float64Array(rows),
   }
+}
+
+/**
+ * A HaldCLUT image to a 3D LUT: its decoded RGBA pixels, rows from the top (`io.image`'s `data`),
+ * and its size. A level L Hald is a square L³ × L³ image and gives a LUT of size L²; its pixels in
+ * reading order are the table, red fastest, then green, then blue. 8-bit pixels are divided by 255,
+ * 16-bit ones (a Uint16Array) by 65535. Throws on an image that is not a Hald, saying why.
+ */
+export const readHald = (
+  pixels: Uint8Array | Uint8ClampedArray | Uint16Array,
+  width: number,
+  height: number,
+): Lut => {
+  const level = Math.round(Math.cbrt(width))
+  if (width !== height || level < 2 || level ** 3 !== width)
+    throw new Error(
+      `Hald: a level L HaldCLUT is a square L³ × L³ image (8 × 8, 27 × 27, 64 × 64, … 512 × 512 for level 8), and this one is ${width} × ${height}`,
+    )
+  const size = level * level
+  if (size > MAX_SIZE[3])
+    throw new Error(`Hald: level ${level} gives a ${size}³ LUT, over the ${MAX_SIZE[3]}³ allowed`)
+  const texels = width * height
+  if (pixels.length !== texels * 4)
+    throw new Error(
+      `Hald: a ${width} × ${height} image has ${texels * 4} RGBA values, and these pixels are ${pixels.length}`,
+    )
+  const scale = pixels instanceof Uint16Array ? 65535 : 255
+  const table = new Float64Array(texels * 3)
+  for (let k = 0; k < texels; k++)
+    for (let c = 0; c < 3; c++) table[k * 3 + c] = (pixels[k * 4 + c] ?? 0) / scale
+  return { dimensions: 3, size, domainMin: [0, 0, 0], domainMax: [1, 1, 1], table }
 }
 
 /** A LUT to .cube text, every number as JavaScript writes it, so reading it back gives the same LUT. */

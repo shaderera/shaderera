@@ -84,7 +84,7 @@ What is on the shelf:
   - `composite-corner-pin`: a picture drawn into four corners on the frame (a projective homography), transparent outside;
   - `color-cdl-files`: ASC CDL files (.cc, .ccc, .cdl) read into the numbers `color-primary` takes, and written back;
   - `color-curves`: RGB curves and hue vs saturation and hue vs hue from points, a monotone cubic, WGSL and CPU;
-  - `color-lut`: a person's own .cube LUT read, applied (WGSL and CPU) and written back;
+  - `color-lut`: a person's own .cube LUT or HaldCLUT image read, applied (WGSL and CPU) and written back as .cube;
   - `color-primary`: the ASC CDL, exposure, contrast and white balance (Bradford, from Kelvin), WGSL and CPU;
   - `color-qualifier`: a hue, saturation and luma key to a soft matte, so a grade touches one colour only, WGSL and CPU;
   - `color-spaces`: ACEScct and ACEScc, the camera log curves (S-Log3, LogC3, LogC4, V-Log, Canon Log 3) and the matrices between gamuts, WGSL and CPU;
