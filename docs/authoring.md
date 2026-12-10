@@ -107,7 +107,7 @@ What is on the shelf:
   - `format-placement-specs`: what placements accept, with sources, as requirements.json data;
   - `asset-provenance`: where each outside file came from, the ASSETS.md table and the credits.
 - **Post passes, motion and sound design** are added only when the person asks: `post-blur`,
-  `post-screen-passes`, `post-paper-edges`, `post-row-glitch`, `post-film-grain`,
+  `post-bloom`, `post-screen-passes`, `post-paper-edges`, `post-row-glitch`, `post-film-grain`,
   `color-tonemap`, `post-vignette`, `text-scramble`, `text-glitch-titles`, `text-code-wall`,
   `text-glyph-morph`, `motion-keyframes`, `camera-keyframes`, `camera-shake`, `camera-ken-burns`,
   `format-safe-areas`, `format-broadcast-slate`, `audio-hall-ending`, `audio-voice-repace`.

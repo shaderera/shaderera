@@ -1,11 +1,13 @@
 // The blur passes. prep: the source in linear light, premultiplied, its highlights lifted past
 // white, into level 0 of a pyramid. down: each level from the one below, a 13-tap filter at half
 // the size. blur: each pixel gathered from the pyramid by its own amount, encoded back to sRGB,
-// premultiplied; where the amount is 0 the source comes back as it was.
+// premultiplied; where the amount is 0 the source comes back as it was. FULL_VS, DOWN_WGSL and
+// PYRAMID_WGSL are exported for post-bloom, which builds the same pyramid.
 
 import { SRGB_WGSL } from '../render/srgb.wgsl.ts'
 
-const FULL_VS = /* wgsl */ `
+/** The full-frame triangle every pass draws: fullVs, with uv from the top left. */
+export const FULL_VS = /* wgsl */ `
 struct V { @builtin(position) pos: vec4f, @location(0) uv: vec2f }
 
 @vertex fn fullVs(@builtin(vertex_index) i: u32) -> V {
@@ -67,29 +69,9 @@ fn s(uv: vec2f) -> vec4f { return textureSampleLevel(src, lin, uv, 0.0); }
 }
 `
 
-export const BLUR_WGSL = /* wgsl */ `${FULL_VS}${DECODE}
-struct Blur {
-  a: vec4f,  // kind (0 gaussian, 1 bokeh, 2 directional, 3 radial), radius px, base amount, shapes
-  b: vec4f,  // angle (rad), radial centre x, y (px), the centre's reach to the farthest corner (px)
-  c: vec4f,  // blades, rotation (rad), taps, 0
-  d: vec4f,  // map on, depth on, depth focus, depth range
-  e: vec4f,  // pyramid levels, source alpha, source linear, 0
-  shapes: array<vec4f, 16>,  // per shape: x, y, w, h (px); feather, round, amount, 0
-}
-
-@group(0) @binding(0) var<uniform> u: Blur;
-@group(0) @binding(1) var work: texture_2d<f32>;
-@group(0) @binding(2) var lin: sampler;
-@group(0) @binding(3) var amountMap: texture_2d<f32>;
-@group(0) @binding(4) var depthMap: texture_2d<f32>;
-@group(0) @binding(5) var src: texture_2d<f32>;
-
-// The source itself, not the pyramid: no highlights lifted, so a sharp pixel comes back unchanged.
-fn raw(uv: vec2f) -> vec4f { return decode(textureSampleLevel(src, lin, uv, 0.0), u.e.y, u.e.z); }
-
-// The highest level of the pyramid.
-fn top() -> u32 { return max(u32(u.e.x), 1u) - 1u; }
-
+// Reading the pyramid: bspline(uv, k) and sigmaOf(k). The shader that includes it declares the
+// pyramid as `work` (texture_2d<f32>) and a linear sampler as `lin`; post-bloom reads it too.
+export const PYRAMID_WGSL = /* wgsl */ `
 // Level k of the pyramid at uv through a cubic B-spline (four bilinear taps): smooth at any level,
 // with no blocks or diamonds where a level is much smaller than the frame.
 fn bspline(uv: vec2f, level: u32) -> vec4f {
@@ -121,6 +103,30 @@ fn sigmaOf(k: u32) -> f32 {
   if (k == 2u) { return 3.74; }
   return 0.9555 * exp2(f32(k));
 }
+`
+
+export const BLUR_WGSL = /* wgsl */ `${FULL_VS}${DECODE}${PYRAMID_WGSL}
+struct Blur {
+  a: vec4f,  // kind (0 gaussian, 1 bokeh, 2 directional, 3 radial), radius px, base amount, shapes
+  b: vec4f,  // angle (rad), radial centre x, y (px), the centre's reach to the farthest corner (px)
+  c: vec4f,  // blades, rotation (rad), taps, 0
+  d: vec4f,  // map on, depth on, depth focus, depth range
+  e: vec4f,  // pyramid levels, source alpha, source linear, 0
+  shapes: array<vec4f, 16>,  // per shape: x, y, w, h (px); feather, round, amount, 0
+}
+
+@group(0) @binding(0) var<uniform> u: Blur;
+@group(0) @binding(1) var work: texture_2d<f32>;
+@group(0) @binding(2) var lin: sampler;
+@group(0) @binding(3) var amountMap: texture_2d<f32>;
+@group(0) @binding(4) var depthMap: texture_2d<f32>;
+@group(0) @binding(5) var src: texture_2d<f32>;
+
+// The source itself, not the pyramid: no highlights lifted, so a sharp pixel comes back unchanged.
+fn raw(uv: vec2f) -> vec4f { return decode(textureSampleLevel(src, lin, uv, 0.0), u.e.y, u.e.z); }
+
+// The highest level of the pyramid.
+fn top() -> u32 { return max(u32(u.e.x), 1u) - 1u; }
 
 // A Gaussian of sigma px: the two levels either side, mixed so their variances add up to sigma².
 fn gaussian(uv: vec2f, sigma: f32) -> vec4f {
