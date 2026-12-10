@@ -7,6 +7,10 @@ types (decision 0011 retired templates: a project starts empty):
 - presets (data);
 - media (music, fonts, models, images).
 
+The same registry serves looks (type `look`, decision 0026): a finished appearance as data for
+the plugins it requires. `add` brings those plugins in and copies the look's files, and `info`
+shows its licence and source.
+
 A person or their agent searches plugins, adds what fits, and owns the result as ordinary code.
 To write one, see [plugin-guide.md](plugin-guide.md). Every command is part of `shaderera`:
 
@@ -21,7 +25,7 @@ npx shaderera remove @shaderera/music          # uninstalled, and no longer requ
 npx shaderera publish path/to/plugin path/to/other --site <folder>
 ```
 
-A component, preset or media plugin is copied into the project at the paths it lists, with what it
+A component, preset, look or media plugin is copied into the project at the paths it lists, with what it
 is built on, once. A later `add` never replaces a file the project already has; `--force` replaces
 only the plugin named. Once copied, the files are the project's own code: to stop using one,
 delete its files. A media plugin also gets a record in the project's `ASSETS.md` (made when
@@ -73,7 +77,7 @@ against the sha256 recorded at publish.
 
 ## The label
 
-Components, presets and media carry `shaderera.item.json`. A package plugin carries the same
+Components, presets, looks and media carry `shaderera.item.json`. A package plugin carries the same
 fields under `"shaderera"` in its package.json. `requires` names four things:
 - a `shaderera` range;
 - `extensions`: package plugins, installed and recorded in the project's `shaderera.json`;

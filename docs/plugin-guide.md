@@ -14,6 +14,12 @@ edits them, and nothing updates them behind their back. There are four types:
 - `extension`: a package plugin, an npm package the project imports. `add` installs it and records
   it in the project's label; `remove` uninstalls it. It is the one type that is not copied.
 
+The same registry serves **looks** (type `look`, [decision 0026](https://github.com/shaderera/shaderera/blob/main/docs/adr/0026-looks.md)):
+a finished appearance, named by its result (`warm-negative`). A look is data only: settings and
+the files its plugins read (a LUT, a curve), never code. `requires.items` must name at least one
+plugin, the plugins that apply it, and `add` brings them in and copies the look's files like a
+preset's. Every look names its `licence` (any licence, not only MIT) and its `source`.
+
 A plugin carries no taste lock ([decision 0011](https://github.com/shaderera/shaderera/blob/main/docs/adr/0011-experts-and-agents-no-taste-lock.md)).
 It gives a film data, ports and tools, and the film decides how its frames look. Plugins fall on
 one side of a line:
@@ -65,19 +71,19 @@ the folder is an error; anything merely unusual is a warning.
 | Field | Required | What it holds |
 |---|---|---|
 | `name` | yes | a package-style name, see [Naming](#naming) |
-| `type` | yes | `component`, `preset`, `media` or `extension` |
+| `type` | yes | `component`, `preset`, `look`, `media` or `extension` |
 | `title` | no | a short human name; the `name` when left out |
 | `description` | no, warned | one line; search shows it |
-| `category` | yes | which part of the work it covers. Components, presets and extensions: `Audio & Music`, `Analysis & Tracking`, `Typography`, `Looks`, `Color`, `Compositing`, `Procedural & Particles`, `Transitions`, `Animation & Camera`, `Rendering`, `Layout & Formats`, `Assets & Rights`. Media: `Music`, `Sound Effects`, `Fonts`, `3D Models`, `Images`. Another category is a warning, read as a proposal |
+| `category` | yes | which part of the work it covers. Components, presets, looks and extensions: `Audio & Music`, `Analysis & Tracking`, `Typography`, `Looks`, `Color`, `Compositing`, `Procedural & Particles`, `Transitions`, `Animation & Camera`, `Rendering`, `Layout & Formats`, `Assets & Rights`. Media: `Music`, `Sound Effects`, `Fonts`, `3D Models`, `Images`. Another category is a warning, read as a proposal |
 | `tags` | no | free words for search: use, style, technique (`"beat sync"`, `"glitch"`) |
 | `version` | yes | `x.y.z`, see [Versions](#versions) |
 | `licence` | yes | an SPDX id: `MIT`, `OFL-1.1` |
 | `requires.shaderera` | no | a range of the `shaderera` package: `">=0.1.0"`; `add` warns outside it |
-| `requires.items` | no | components, presets or media copied in with it, by name and range: `{ "text-scramble": "^0.3.0" }` |
+| `requires.items` | no, but at least one for a look | components, presets or media copied in with it, by name and range: `{ "text-scramble": "^0.3.0" }` |
 | `requires.packages` | no | npm packages the copied code imports, installed unless the project has them: `{ "three": "0.187.0" }` |
 | `requires.extensions` | no | package plugins it needs, installed and recorded in the project's label |
 | `files` | for copied types | paths relative to the folder, copied to the same paths in the project. A folder is copied whole. No absolute paths, no `..` |
-| `source` | for media | where it came from: `{ "origin": "https://github.com/IBM/plex" }`. Generated media adds `generator` and that generator's `terms` |
+| `source` | for media, required for a look | where it came from: `{ "origin": "https://github.com/IBM/plex" }`. Generated media adds `generator` and that generator's `terms`; a look gives its upstream at a pinned revision as `origin`, and its licence and attribution as `terms` |
 
 An `extension` carries the same fields under `"shaderera"` in its package.json. Its name, version,
 description and licence come from the package, `requires.shaderera` from its
