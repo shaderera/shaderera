@@ -1,0 +1,11 @@
+{
+  "caption": "Applies a film look's settings in one call, in the right order: balance, halation, tone map, a LUT, grain.",
+  "states": [
+    { "id": "all", "label": "All" },
+    { "id": "warm", "label": "Warm" },
+    { "id": "cool", "label": "Cool" }
+  ],
+  "default": "all",
+  "audio": false,
+  "poster": 1.5
+}

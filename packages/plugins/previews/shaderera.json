@@ -47,6 +47,7 @@
           "motion-shot-list",
           "post-bloom",
           "post-blur",
+          "post-chain",
           "post-film-grain",
           "post-halation",
           "post-paper-edges",
@@ -437,6 +438,27 @@
       "params": {
         "item": "post-blur",
         "state": "radial"
+      }
+    },
+    "post-chain": {
+      "label": "post-chain · all",
+      "params": {
+        "item": "post-chain",
+        "state": "all"
+      }
+    },
+    "post-chain.warm": {
+      "label": "post-chain · warm",
+      "params": {
+        "item": "post-chain",
+        "state": "warm"
+      }
+    },
+    "post-chain.cool": {
+      "label": "post-chain · cool",
+      "params": {
+        "item": "post-chain",
+        "state": "cool"
       }
     },
     "post-film-grain": {

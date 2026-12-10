@@ -1,0 +1,40 @@
+{
+  "name": "post-chain",
+  "type": "component",
+  "title": "Post chain",
+  "description": "Plumbing, no taste of its own: a film look's data applied in order in one call, the input decoded, white balance and exposure, halation, bloom, the tone map, toSrgb, a display LUT (.cube or Hald) at a strength, grain; every stage optional, nothing defaulted, the LUT read once through host.io",
+  "category": "Post",
+  "tags": [
+    "look",
+    "film look",
+    "chain",
+    "order",
+    "lut",
+    "hald",
+    "tone map",
+    "halation",
+    "bloom",
+    "grain",
+    "white balance",
+    "exposure",
+    "colour",
+    "post",
+    "shader",
+    "wgsl"
+  ],
+  "version": "0.1.0",
+  "licence": "MIT",
+  "requires": {
+    "items": {
+      "color-spaces": "^0.3.1",
+      "color-primary": "^0.1.2",
+      "post-halation": "^0.1.0",
+      "post-bloom": "^0.1.0",
+      "color-tonemap": "^0.3.0",
+      "render-srgb": "^0.1.1",
+      "color-lut": "^0.1.3",
+      "post-film-grain": "^0.3.0"
+    }
+  },
+  "files": ["src/post/chain.ts", "src/post/chain.wgsl.ts"]
+}
