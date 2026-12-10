@@ -63,6 +63,7 @@ is: `analysis`, `asset`, `audio`, `camera`, `color`, `font`, `format`, `image`, 
 | `post-bloom` | component | optical bloom on a scene-linear frame, before the tone map: highlights above a soft-knee threshold spread over several scales of `post-blur`'s pyramid and added back, neutral or tinted; not halation | ADR 0026: film-look plumbing (#839) |
 | `post-blur` | component | blur one frame, Gaussian, bokeh, directional or radial, by an amount from shapes, a map or depth: a sharp window, tilt-shift, depth of field | research: a poster's sharp window in a blurred world |
 | `post-film-grain` | component | film grain: Gaussian, sized, strongest in the mid-tones, mono or colour | split from `post-screen-passes` (0.2.0) |
+| `post-halation` | component | film halation on scene-linear light before the tone map: the red-orange glow around bright highlights, from a threshold with a soft knee, read from `post-blur`'s pyramid as a Gaussian per channel (red widest, blue least), tinted | #838: for film looks (ADR 0026) |
 | `post-paper-edges` | component | a print on paper: cut out along any shape with a paper border, or a strip cut straight or torn, with white core and fibre | a collage POC, 2026-10-14 |
 | `post-row-glitch` | component | bands of rows thrown sideways, and a real pixel sort of runs of light, along rows or columns | split from `post-screen-passes` (0.2.0) |
 | `post-screen-passes` | component | the frame in another medium: ascii, halftone, dither, heat, contours, pixels, inverse; ink, paper, cell and palette as parameters | opening film |
