@@ -1,14 +1,14 @@
-// Screen looks: the frame in another medium (ASCII, halftone, ordered dither, heat, contours,
+// Screen passes: the frame in another medium (ASCII, halftone, ordered dither, heat, contours,
 // pixels, inverse) as one WebGPU pass over a finished frame: a GPU texture of host.gpu or a
 // Canvas2D canvas. The result is an opaque texture the host composites as a layer. Every colour
 // and number is a parameter; the defaults are ink white on black paper.
 
 import type { Host } from '@shaderera/core'
 import { createCanvasTexture } from '../render/canvas-texture.ts'
-import { LOOKS_WGSL } from './looks.wgsl.ts'
+import { PASSES_WGSL } from './passes.wgsl.ts'
 
-export type LookName = 'ascii' | 'halftone' | 'dither' | 'heat' | 'contours' | 'pixels' | 'inverse'
-export const LOOKS: readonly LookName[] = [
+export type PassName = 'ascii' | 'halftone' | 'dither' | 'heat' | 'contours' | 'pixels' | 'inverse'
+export const PASSES: readonly PassName[] = [
   'ascii',
   'halftone',
   'dither',
@@ -21,16 +21,16 @@ export const LOOKS: readonly LookName[] = [
 /** A colour as display values, 0–1. */
 export type Rgb = readonly [number, number, number]
 
-export type LookParams = {
-  look: LookName
-  /** How much of the look, 0–1, over the plain frame. */
+export type PassParams = {
+  pass: PassName
+  /** How much of the pass, 0–1, over the plain frame. */
   amount?: number
   /**
    * Cell size in px: an ASCII cell's width (its height follows the glyphs), a halftone dot's
    * pitch, a pixel block, a dither block. 10, 8, 8 and 1 by default.
    */
   cell?: number
-  /** The brightness curve before a look reads it: under 1 lifts the shadows, over 1 sinks them. */
+  /** The brightness curve before a pass reads it: under 1 lifts the shadows, over 1 sinks them. */
   gamma?: number
   /** What ASCII, halftone, dither and contours draw with; 'source' takes the frame's own colour. */
   ink?: Rgb | 'source'
@@ -50,7 +50,7 @@ export type LookParams = {
   palette?: readonly Rgb[]
 }
 
-const CELL: Record<LookName, number> = {
+const CELL: Record<PassName, number> = {
   ascii: 10,
   halftone: 8,
   dither: 1,
@@ -77,10 +77,10 @@ const SLOT_W = 32
 const SLOT_H = 56
 
 /**
- * The looks pass for a W×H frame. `face` is a monospace family registered with host.io.font, for
+ * The screen pass for a W×H frame. `face` is a monospace family registered with host.io.font, for
  * the ASCII glyphs; `ramp` the glyphs from least ink to most (up to 32).
  */
-export const createLooks = (
+export const createScreenPasses = (
   host: Host,
   o: { width: number; height: number; face: string; ramp?: string },
 ) => {
@@ -89,12 +89,12 @@ export const createLooks = (
   const ramp = [...(o.ramp ?? RAMP)]
   if (ramp.length < 2 || ramp.length > 32)
     throw new Error(`post-screen-passes: a ramp of 2 to 32 glyphs, not ${ramp.length}`)
-  const module = device.createShaderModule({ code: LOOKS_WGSL })
+  const module = device.createShaderModule({ code: PASSES_WGSL })
   const format: GPUTextureFormat = 'rgba8unorm'
   const pipeline = device.createRenderPipeline({
     layout: 'auto',
     vertex: { module, entryPoint: 'fullVs' },
-    fragment: { module, entryPoint: 'lookFs', targets: [{ format }] },
+    fragment: { module, entryPoint: 'passFs', targets: [{ format }] },
     primitive: { topology: 'triangle-list' },
   })
   const uniforms = device.createBuffer({
@@ -176,14 +176,14 @@ export const createLooks = (
      * The frame in `source` in another medium, as an opaque texture of host.gpu at the frame's
      * size. Return it as a layer: { color, alpha: 'opaque' }. The texture is reused on every call.
      */
-    apply(source: GPUTexture | OffscreenCanvas, p: LookParams): GPUTexture {
+    apply(source: GPUTexture | OffscreenCanvas, p: PassParams): GPUTexture {
       const texture = 'createView' in source ? source : canvases.upload(source)
-      const mode = LOOKS.indexOf(p.look)
-      if (mode < 0) throw new Error(`post-screen-passes has no look "${p.look}"`)
+      const mode = PASSES.indexOf(p.pass)
+      if (mode < 0) throw new Error(`post-screen-passes has no pass "${p.pass}"`)
       const palette = p.palette ?? HEAT
       if (palette.length < 2 || palette.length > 8)
         throw new Error(`post-screen-passes: a palette of 2 to 8 colours, not ${palette.length}`)
-      const cell = p.cell ?? CELL[p.look]
+      const cell = p.cell ?? CELL[p.pass]
       const ink = p.ink ?? [1, 1, 1]
       const u = new Float32Array(4 * 13)
       u.set([mode, p.amount ?? 1, cell, p.gamma ?? 1])

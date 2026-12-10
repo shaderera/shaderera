@@ -7,11 +7,11 @@
 import type { Layer } from '@shaderera/core'
 import { drawCard } from '../../previews/src/card.ts'
 import { createHouse, type Word } from '../../previews/src/house.ts'
-import { createLooks, type LookParams } from '../../previews/src/post/looks.ts'
+import { createScreenPasses, type PassParams } from '../../previews/src/post/passes.ts'
 import { FONT, type OpenPreview } from '../../previews/src/preview.ts'
 
 /** A medium, or the card itself (no params). */
-type Segment = { id: string; word: string; note: string; params?: LookParams }
+type Segment = { id: string; word: string; note: string; params?: PassParams }
 
 /** The media in order, an eighth of the loop each; the first follows the last. */
 const SEGMENTS: Segment[] = [
@@ -20,37 +20,37 @@ const SEGMENTS: Segment[] = [
     id: 'ascii',
     word: 'ASCII',
     note: 'a glyph a cell, by its brightness',
-    params: { look: 'ascii' },
+    params: { pass: 'ascii' },
   },
   {
     id: 'halftone',
     word: 'HALFTONE',
     note: 'dots with the area of the light under them',
-    params: { look: 'halftone', cell: 18 },
+    params: { pass: 'halftone', cell: 18 },
   },
   {
     id: 'dither',
     word: 'DITHER',
     note: 'an ordered threshold, one bit deep',
-    params: { look: 'dither', cell: 2 },
+    params: { pass: 'dither', cell: 2 },
   },
-  { id: 'heat', word: 'HEAT', note: 'brightness as a thermal palette', params: { look: 'heat' } },
+  { id: 'heat', word: 'HEAT', note: 'brightness as a thermal palette', params: { pass: 'heat' } },
   {
     id: 'contours',
     word: 'CONTOURS',
     note: 'lines where the light crosses a step',
-    params: { look: 'contours', line: 2 },
+    params: { pass: 'contours', line: 2 },
   },
   {
     id: 'pixels',
     word: 'PIXELS',
     note: 'blocks of 27 px, each its mean',
-    params: { look: 'pixels', cell: 27 },
+    params: { pass: 'pixels', cell: 27 },
   },
-  { id: 'inverse', word: 'INVERSE', note: 'every value turned over', params: { look: 'inverse' } },
+  { id: 'inverse', word: 'INVERSE', note: 'every value turned over', params: { pass: 'inverse' } },
 ]
 
-const lookScreenPasses: OpenPreview = async (host, stateId) => {
+const screenPasses: OpenPreview = async (host, stateId) => {
   // 'all' cycles through every medium; a state holds one ('off' is the card with no pass).
   const segments =
     stateId === 'all'
@@ -61,7 +61,7 @@ const lookScreenPasses: OpenPreview = async (host, stateId) => {
   if (!host.gpu) throw new Error('The post-screen-passes preview needs WebGPU (host.gpu)')
   const { width, height, duration } = host.manifest
   const step = duration / segments.length
-  const looks = createLooks(host, { width, height, face: FONT.mono })
+  const passes = createScreenPasses(host, { width, height, face: FONT.mono })
   const source = host.io.canvas(width, height)
   const sctx = source.getContext('2d') as OffscreenCanvasRenderingContext2D
   const canvas = host.io.canvas(width, height)
@@ -77,7 +77,7 @@ const lookScreenPasses: OpenPreview = async (host, stateId) => {
 
   const state = (t: number) => {
     const n = Math.floor(t / step)
-    return { segment: n % segments.length, look: segments[n % segments.length] ?? first }
+    return { segment: n % segments.length, pass: segments[n % segments.length] ?? first }
   }
 
   return {
@@ -85,27 +85,27 @@ const lookScreenPasses: OpenPreview = async (host, stateId) => {
       const s = state(t)
       drawCard(sctx, t, duration)
       // The source with no pass is the card itself; every other segment is one call to apply.
-      const picture: Layer = s.look.params
-        ? { color: looks.apply(source, s.look.params), alpha: 'opaque' }
+      const picture: Layer = s.pass.params
+        ? { color: passes.apply(source, s.pass.params), alpha: 'opaque' }
         : { color: source }
       ctx.clearRect(0, 0, width, height)
       house.index()
       house.words(passWords, cardWords, t, o.frame)
       house.notes(passNotes, t, o.frame)
-      const name = s.look.params ? s.look.id.toUpperCase() : 'OFF'
+      const name = s.pass.params ? s.pass.id.toUpperCase() : 'OFF'
       house.hud(t, o.frame, `PASS ${name}   ONE WGSL DRAW`, 'CANVAS2D IN, TEXTURE OUT')
       return [picture, { color: canvas, name: 'house' }]
     },
     status(t) {
       const s = state(t)
-      if (segments.length === 1) return s.look.params ? s.look.id : 'pass off'
-      return `${String(s.segment + 1).padStart(2, '0')}/${String(segments.length).padStart(2, '0')}  ${s.look.id}`
+      if (segments.length === 1) return s.pass.params ? s.pass.id : 'pass off'
+      return `${String(s.segment + 1).padStart(2, '0')}/${String(segments.length).padStart(2, '0')}  ${s.pass.id}`
     },
     inspect(t) {
       const s = state(t)
-      return { id: 'looks', look: s.look.id }
+      return { id: 'passes', pass: s.pass.id }
     },
   }
 }
 
-export default lookScreenPasses
+export default screenPasses

@@ -143,7 +143,7 @@ They come from [`plugins/shaderera/`](plugins/shaderera/), and there is one copy
 the Claude Code plugin's, or the one `npx skills add` writes. A new project holds none, so an
 update reaches every project. The skills never pick a look for
 your film. They add **plumbing** on their own (music analysis, three.js on the host's GPU, image
-decoding), because that carries no taste, and looks, motion and sound design only when you ask.
+decoding), because that carries no taste, and post passes, motion and sound design only when you ask.
 
 ## Plugins
 

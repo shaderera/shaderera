@@ -1,8 +1,8 @@
-// The looks pass: the same frame in another medium. It reads a finished frame (display values,
+// The screen pass: the same frame in another medium. It reads a finished frame (display values,
 // 0–1) and writes one, opaque. Brightness is Rec. 709 luma of the display values, through `gamma`.
 
-export const LOOKS_WGSL = /* wgsl */ `
-struct Look {
+export const PASSES_WGSL = /* wgsl */ `
+struct Params {
   a: vec4f,  // mode (0 ascii, 1 halftone, 2 dither, 3 heat, 4 contours, 5 pixels, 6 inverse), amount, cell px, gamma
   b: vec4f,  // ink rgb, 1 if the ink is the frame's own colour
   c: vec4f,  // paper rgb, halftone angle (rad)
@@ -11,7 +11,7 @@ struct Look {
   palette: array<vec4f, 8>,
 }
 
-@group(0) @binding(0) var<uniform> u: Look;
+@group(0) @binding(0) var<uniform> u: Params;
 @group(0) @binding(1) var src: texture_2d<f32>;
 @group(0) @binding(2) var lin: sampler;
 @group(0) @binding(3) var atlas: texture_2d<f32>;
@@ -68,7 +68,7 @@ fn heat(t0: f32) -> vec3f {
   return mix(u.palette[i].rgb, u.palette[i + 1u].rgb, t - f32(i));
 }
 
-fn look(uv: vec2f, px: vec2f, c: vec3f) -> vec3f {
+fn screenPass(uv: vec2f, px: vec2f, c: vec3f) -> vec3f {
   let mode = i32(u.a.x + 0.5);
   let size = vec2f(textureDimensions(src));
   let cell = max(u.a.z, 1.0);
@@ -130,8 +130,8 @@ fn look(uv: vec2f, px: vec2f, c: vec3f) -> vec3f {
   return vec3f(1.0) - c;
 }
 
-@fragment fn lookFs(i: V) -> @location(0) vec4f {
+@fragment fn passFs(i: V) -> @location(0) vec4f {
   let c = scene(i.uv);
-  return vec4f(clamp(mix(c, look(i.uv, i.pos.xy, c), u.a.y), vec3f(0.0), vec3f(1.0)), 1.0);
+  return vec4f(clamp(mix(c, screenPass(i.uv, i.pos.xy, c), u.a.y), vec3f(0.0), vec3f(1.0)), 1.0);
 }
 `

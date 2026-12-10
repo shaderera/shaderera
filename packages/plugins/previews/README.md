@@ -33,7 +33,7 @@ place among the plugins with a preview, in alphabetical order.
 The previews use the plugins as `shaderera add` lays them out: `scripts/assemble.ts` copies
 every plugin's files here at their paths (`src/post/`, `src/type/`, `src/music/`, `tools/`,
 `assets/fonts/`, gitignored), and a preview imports them from there
-(`../../previews/src/post/looks.ts`). So a preview that renders proves the plugin works as a
+(`../../previews/src/post/passes.ts`). So a preview that renders proves the plugin works as a
 film would use it. `preview/` is never in a plugin's `files`, so `add` and `publish` leave it out.
 
 Every asset is made in code: the music for `audio-beat-clock` (four bars at 160 BPM, drums, bass

@@ -25,10 +25,11 @@ It gives a film data, ports and tools, and the film decides how its frames look.
 one side of a line:
 - **Plumbing** carries no taste: music analysis, three.js on the host's GPU, image decoding. An
   agent may add one without being asked, instead of writing the same plumbing again.
-- **Looks and motion** decide how a frame looks: a screen pass, kinetic type, captions, a camera
-  move. An agent adds one only when the person asks.
+- **Post passes and motion** decide how a frame looks: a screen pass, kinetic type, captions, a
+  camera move. An agent adds one only when the person asks.
 
-Write a looks plugin as parameters a film can push anywhere, not as one style to take or leave.
+Write a post or motion plugin as parameters a film can push anywhere, not as one style to take or
+leave.
 
 ## Anatomy
 
@@ -369,5 +370,5 @@ works offline from the last copy.
   `pnpm --filter @shaderera/plugins test:all` passes.
 - `preview/` renders, and you looked at the poster and a contact sheet. `out/` is not committed.
 - A row in `packages/plugins/README.md`, and the plugin listed in `docs/authoring.md` as plumbing
-  or as looks and motion.
+  or as post passes and motion.
 - `pnpm test:all` and `pnpm lint` pass.
