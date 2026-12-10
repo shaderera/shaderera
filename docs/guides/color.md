@@ -41,6 +41,10 @@ The plugins convert no spaces on their own. Each README says where it goes; in s
 - A LUT made for SDR clamps at its domain and clips an `hdr10` film's highlights: use it on the
   `sdr` range only.
 
+`post-chain` applies all of these in this order in one call, from a look written as data (every
+stage optional, nothing defaulted): use it when a look needs no other step in between, and write
+your own chain when it does.
+
 Record a LUT or CDL file from the person in `ASSETS.md`, as you would any file they supply.
 
 ## Check with numbers
