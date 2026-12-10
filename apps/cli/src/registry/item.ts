@@ -7,14 +7,17 @@ import { parseVersion, validRange } from './semver.ts'
  * needs and its licence. It is for finding things and resolving dependencies only. The host never
  * reads it to render, so nothing in it may change a frame: what a film looks like is its code.
  *
- * Components, presets and media carry `shaderera.item.json`. An extension is an npm
+ * Components, presets, looks and media carry `shaderera.item.json`. An extension is an npm
  * package and carries the same fields under `shaderera` in its package.json, which already gives
  * its name, version, description and licence.
  */
 export const ITEM_FILE = 'shaderera.item.json'
 
-/** Templates were retired by decision 0011: a project starts empty. */
-export const TYPES = ['extension', 'component', 'preset', 'media'] as const
+/**
+ * Templates were retired by decision 0011: a project starts empty. A look (decision 0026) is
+ * data for the plugins it requires: their settings and the files they read, never code.
+ */
+export const TYPES = ['extension', 'component', 'preset', 'look', 'media'] as const
 export type ItemType = (typeof TYPES)[number]
 
 const WORK = [
@@ -40,6 +43,7 @@ export const CATEGORIES: { readonly [T in ItemType]: readonly string[] } = {
   extension: WORK,
   component: WORK,
   preset: WORK,
+  look: WORK,
   media: ['Music', 'Sound Effects', 'Fonts', '3D Models', 'Images'],
 }
 
@@ -49,7 +53,7 @@ export type Requires = {
   /** Extensions by package name, each with a range. */
   readonly extensions: { readonly [name: string]: string }
   /**
-   * Components, presets or media by name, each with a range: copied in with this item, and from
+   * Components, presets, looks or media by name, each with a range: copied in with this item, and from
    * then on the project's own code, so the project's label never records them.
    */
   readonly items: { readonly [name: string]: string }
@@ -67,9 +71,12 @@ export type Item = {
   readonly version: string
   readonly licence: string
   readonly requires: Requires
-  /** What `shaderera add` copies into a project: paths relative to the item (components, presets, media). */
+  /** What `shaderera add` copies into a project: paths relative to the item (components, presets, looks, media). */
   readonly files: readonly string[]
-  /** Where media came from: its origin, and for generated media the generator and its terms. */
+  /**
+   * Where media or a look came from: its origin (for a look, the upstream at a pinned revision),
+   * and the terms: a generator's for generated media, a source's licence and attribution.
+   */
   readonly source?: {
     readonly origin: string
     readonly generator?: string
@@ -190,7 +197,10 @@ export const checkItem = (raw: unknown, where: string): { item: Item; warnings: 
         else files.push(f)
       }
   }
-  if (['component', 'preset', 'media'].includes(type) && files.length === 0)
+  if (type === 'look')
+    for (const f of files)
+      if (/\.(ts|tsx|js|mjs|cjs|wgsl)$/.test(f)) errors.push(`a look is data: "${f}" is code`)
+  if (['component', 'preset', 'look', 'media'].includes(type) && files.length === 0)
     warnings.push(`a ${type} with no files: shaderera add has nothing to copy`)
 
   let source: Item['source']
@@ -205,6 +215,11 @@ export const checkItem = (raw: unknown, where: string): { item: Item; warnings: 
       }
   }
   if (type === 'media' && !source) warnings.push('media without a source: say where it came from')
+  if (type === 'look') {
+    if (!source) errors.push('a look needs a source: where it came from, and its terms')
+    if (Object.keys(items).length === 0)
+      errors.push('a look needs requires.items: the plugins that apply it')
+  }
 
   for (const key of Object.keys(raw)) if (!KNOWN.has(key)) warnings.push(`${key} is not read`)
   if (errors.length > 0) throw new Error(`${where}: ${errors.join('; ')}`)

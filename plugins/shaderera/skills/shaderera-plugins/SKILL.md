@@ -122,8 +122,9 @@ what the film looks like is its code. Versions are immutable: to change a plugin
 version.
 
 - **Types:** `extension` (a package plugin), `component`, `preset`, `media` (decision 0011
-  retired templates).
-- **Categories, for extensions, components and presets:** Audio & Music, Analysis & Tracking,
+  retired templates), and `look` (decision 0026): data for the plugins in its `requires.items`
+  (at least one), with a required `licence` and `source`. Add a look only when the person asks.
+- **Categories, for extensions, components, presets and looks:** Audio & Music, Analysis & Tracking,
   Typography, Looks, Color, Compositing, Procedural & Particles, Transitions, Animation & Camera,
   Rendering, Layout & Formats, Assets & Rights.
 - **Categories, for media:** Music, Sound Effects, Fonts, 3D Models, Images.

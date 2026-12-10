@@ -129,7 +129,7 @@ export const run = async (command: string, argv: readonly string[]): Promise<num
           ...(i.files.length ? [`  files ${i.files.join(', ')}`] : []),
           ...(i.source
             ? [
-                `  source ${i.source.origin}${i.source.generator ? ` (made with ${i.source.generator}; ${i.source.terms ?? 'terms not recorded'})` : ''}`,
+                `  source ${i.source.origin}${i.source.generator ? ` (made with ${i.source.generator}; ${i.source.terms ?? 'terms not recorded'})` : i.source.terms ? ` (${i.source.terms})` : ''}`,
               ]
             : []),
           `  versions ${versions.join(', ')}`,

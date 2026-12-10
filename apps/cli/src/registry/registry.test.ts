@@ -841,3 +841,57 @@ test('add records a media plugin in ASSETS.md once, replacing its record when ad
     /^# Assets\n\n<!-- plugin font-test-sans -->/,
   )
 })
+
+test('a look is data that names the plugins applying it, its licence and its source', async () => {
+  const label = (more: { [key: string]: unknown }) => ({
+    name: 'warm-negative',
+    type: 'look',
+    title: 'Warm negative',
+    description: 'A warm film look: lifted blacks, soft highlights, fine grain',
+    category: 'Color',
+    tags: ['film', 'warm'],
+    version: '0.1.0',
+    licence: 'CC-BY-SA-4.0',
+    requires: { items: { 'color-lut': '^0.1.0' } },
+    source: { origin: 'https://example.org/luts@abc123', terms: 'CC BY-SA 4.0, by Example' },
+    files: ['looks/warm-negative.json', 'looks/warm-negative.cube'],
+    ...more,
+  })
+  assert.equal(checkItem(label({}), 'x').item.type, 'look')
+  assert.throws(() => checkItem(label({ requires: {} }), 'x'), /a look needs requires\.items/)
+  assert.throws(() => checkItem(label({ source: undefined }), 'x'), /a look needs a source/)
+  assert.throws(() => checkItem(label({ licence: undefined }), 'x'), /licence is required/)
+  assert.throws(
+    () => checkItem(label({ files: ['looks/warm.ts'] }), 'x'),
+    /a look is data: "looks\/warm\.ts" is code/,
+  )
+
+  const registry = temp('reg')
+  publish(piece('color-lut', ['src/color/lut.ts'], { category: 'Color' }), registry)
+  publish(
+    write(temp('look'), {
+      'shaderera.item.json': label({}),
+      'looks/warm-negative.json': '{ "lut": "looks/warm-negative.cube" }\n',
+      'looks/warm-negative.cube': 'LUT_3D_SIZE 2\n',
+    }),
+    registry,
+  )
+  const root = project()
+  const done = add(root, registry, 'warm-negative')
+  assert.ok(existsSync(join(root, 'src', 'color', 'lut.ts')))
+  assert.ok(existsSync(join(root, 'looks', 'warm-negative.cube')))
+  assert.ok(done.some((d) => /copied look warm-negative@0\.1\.0: .* \(CC-BY-SA-4\.0\)/.test(d)))
+
+  assert.equal(search(registry, 'warm film look')[0]?.name, 'warm-negative')
+  const hits = JSON.parse(
+    (await quiet('search', ['--type', 'look', '--json', '--site', registry])).join('\n'),
+  )
+  assert.deepEqual(
+    hits.map((h: { name: string }) => h.name),
+    ['warm-negative'],
+  )
+  const info = (await quiet('info', ['warm-negative', '--site', registry])).join('\n')
+  assert.match(info, /look · Color/)
+  assert.match(info, /licence CC-BY-SA-4\.0/)
+  assert.match(info, /source https:\/\/example\.org\/luts@abc123 \(CC BY-SA 4\.0, by Example\)/)
+})
