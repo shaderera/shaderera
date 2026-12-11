@@ -237,14 +237,16 @@ if (look >= 0) {
     throw new Error(`${label.name}: add preview/preview.json with its caption, { "caption": "…" }`)
   const { caption } = JSON.parse(readFileSync(captionFile, 'utf8')) as { caption?: string }
   if (!caption) throw new Error(`${captionFile}: caption is one plain sentence`)
-  const stock = label.resembles?.stock ?? ''
+  // A stock that is only a number (Polaroid's 667) reads as nothing alone: give the maker too.
+  const r = label.resembles
+  const stock = !r ? '' : /[a-z]/i.test(r.stock) ? r.stock : `${r.maker} ${r.stock}`
   const params = [
     '--param',
     `look=${settings}`,
     '--param',
-    `caption=${caption}`,
+    `caption=${JSON.stringify(caption)}`,
     '--param',
-    `stock=${stock}`,
+    `stock=${JSON.stringify(stock)}`,
   ]
   const config: PreviewConfig = {
     caption,
