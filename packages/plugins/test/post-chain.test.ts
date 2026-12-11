@@ -6,7 +6,8 @@
 // exposure and a tone map before the LUT (and the order shows: exposure before the tone map is
 // not exposure after it); a log-to-display LUT in place of the tone map; a missing file, a Hald of
 // the wrong size, an unknown space and an incomplete stage throw; the same frame gives the same
-// bytes twice, and frame N straight away equals frame N after frame N-1.
+// bytes twice, and frame N straight away equals frame N after frame N-1; readLook types JSON
+// and throws what load throws.
 
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -15,7 +16,7 @@ import { openFrame } from './frame.ts'
 import { layOut } from './lay-out.ts'
 
 const load = layOut('post-chain')
-const { createChain, chainColor } = (await load(
+const { createChain, chainColor, readLook } = (await load(
   'src/post/chain.ts',
 )) as typeof import('../post-chain/src/post/chain.ts')
 const { applyLut, readCube, readHald } = (await load(
@@ -258,6 +259,21 @@ test('post-chain: a stage it cannot apply throws, with what went wrong', async (
   await fails({ grain }, /grain needs a seed/)
   await assert.rejects(h.chain.load({ lut: { path: 'luts/missing.cube', strength: 1 } }), /ENOENT/)
   h.done()
+})
+
+test('post-chain: readLook types a look from JSON and throws what load throws', () => {
+  const json: unknown = JSON.parse(
+    '{"halation":{"amount":0.1,"threshold":1,"knee":0.5,"radius":18,"spread":[1,0.55,0.3],"tint":[1,0.45,0.2]},"tonemap":"agx"}',
+  )
+  const look: Look = readLook(json)
+  assert.equal(look, json)
+  assert.throws(() => readLook([]), /a look is a JSON object, not \[\]/)
+  assert.throws(() => readLook(null), /a look is a JSON object, not null/)
+  assert.throws(() => readLook({ tonemap: 'aces' }), /tonemap "aces" is not one of/)
+  assert.throws(
+    () => readLook({ grain: { amount: 0.1 } }),
+    /grain needs every setting; missing size/,
+  )
 })
 
 test('post-chain: the same frame gives the same bytes, in any order', async () => {
