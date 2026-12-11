@@ -16,6 +16,8 @@ packages/plugins/previews/
   src/caption.ts       the caption band under every preview
   src/preview.ts       the shared types and fonts
   src/specimen.ts                   the font previews' type specimen
+  src/light-card.ts    the card in scene-linear light that post-chain and every look go through
+  src/look.ts          a look's preview: that card without the look, then through it
   scripts/render.ts    finds the previews, writes the variants, renders
   scripts/assemble.ts  copies the plugins in, as `add` lays them out
 ```
@@ -79,6 +81,23 @@ node ../../../apps/cli/bin/shaderera.js render --variant post-screen-passes --ou
 
 Typecheck with `npx tsc -p .` here. It covers `src/`, `scripts/` and every plugin's `preview/`;
 the plugins package's own `typecheck` does not include them.
+
+## A look
+
+A look (an item of type `look`) lives in shaderera/looks, not here, and has no code of its own,
+so it has no `index.ts`: every look's preview is the same picture (`src/look.ts`), the light card
+for 3 s without the look and for 3 s through it, so looks compare on one card. The look is applied
+with `post-chain`, as a film would, from its settings file `looks/<name>.json`; its caption is
+one plain sentence in its own `preview/preview.json` (`{ "caption": "…" }`, never in its `files`).
+
+```sh
+node scripts/render.ts --look D:/shaderera/looks/warm-negative
+```
+
+copies the look's files in at their paths (`looks/`, gitignored) and writes the same files as a
+plugin's into the look's `preview/out/` (gitignored there), with one state, `compare`, and the
+poster at 4.5 s. To look while working, pass the look as params:
+`shaderera still 1.5 4.5 --param look=looks/warm-negative.json --param "caption=…"`.
 
 ## A new plugin
 

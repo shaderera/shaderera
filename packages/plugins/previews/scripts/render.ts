@@ -11,7 +11,13 @@
 //   preview.json          the caption and states, for the page to build the interaction from
 // It copies the plugins in first (scripts/assemble.ts) and runs a plugin's preview/make.ts, when
 // it has one, before rendering it (its sound, a film to review). Needs ffmpeg with libwebp.
+// A look lives outside this repository (shaderera/looks): --look renders the look in the folder
+// named into <folder>/preview/out/, the same files but one state: the light card without the look,
+// then through it (src/look.ts). It copies the look's files in at their paths (looks/, gitignored);
+// the look's settings are looks/<name>.json, applied with post-chain, and its caption is in its
+// preview/preview.json, as a plugin's.
 //   node scripts/render.ts [plugin...]
+//   node scripts/render.ts --look <look folder>
 //   node scripts/render.ts --variants    only write the variants, to look with `shaderera still`
 
 import { execFile, execFileSync } from 'node:child_process'
@@ -26,7 +32,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { join } from 'node:path'
+import { dirname, join, resolve } from 'node:path'
 import { promisify } from 'node:util'
 import type { PreviewConfig } from '../src/preview.ts'
 
@@ -104,13 +110,17 @@ if (args.includes('--variants')) process.exit(0)
 
 run(process.execPath, [join(root, 'scripts', 'assemble.ts')])
 
-for (const name of args.length > 0 ? args : names) {
-  const config = previews.get(name)
-  if (!config)
-    throw new Error(`No preview for ${name}; the plugins with one are ${names.join(', ')}`)
-  const make = join(plugins, name, 'preview', 'make.ts')
-  if (existsSync(make)) run(process.execPath, [make])
-  const out = join(plugins, name, 'preview', 'out')
+/**
+ * Renders one preview's states into `out`. `select(state)` is what chooses a state for `render` and
+ * `still` (a plugin's variant, or a look's params); `stillName` is what `still` names its files.
+ */
+const renderPreview = async (
+  name: string,
+  config: PreviewConfig,
+  out: string,
+  select: (state: string) => string[],
+  stillName: string,
+) => {
   rmSync(out, { recursive: true, force: true })
   mkdirSync(join(out, 'frames'), { recursive: true })
 
@@ -119,8 +129,7 @@ for (const name of args.length > 0 ? args : names) {
     const mp4 = join(out, `${s.id}.mp4`)
     shaderera([
       'render',
-      '--variant',
-      variantOf(name, s.id),
+      ...select(s.id),
       '--out',
       mp4,
       '--encoder',
@@ -152,18 +161,16 @@ for (const name of args.length > 0 ? args : names) {
 
   // The scrub strip and the poster, from lossless stills of the default state.
   const stills = join(out, '.stills')
-  const variant = variantOf(name, config.default)
   const times = Array.from({ length: FRAMES }, (_, i) => (i * manifest.duration) / FRAMES)
   shaderera([
     'still',
     ...times.map(String),
     String(config.poster),
-    '--variant',
-    variant,
+    ...select(config.default),
     '--out',
     stills,
   ])
-  const png = (t: number) => join(stills, `${variant}-${t.toFixed(3)}.png`)
+  const png = (t: number) => join(stills, `${stillName}-${t.toFixed(3)}.png`)
   await pool(
     times.map(
       (t, i) => () =>
@@ -194,5 +201,61 @@ for (const name of args.length > 0 ? args : names) {
       2,
     )}\n`,
   )
-  console.log(`packages/plugins/${name}/preview/out/`)
+  console.log(out)
 }
+
+const look = args.indexOf('--look')
+if (look >= 0) {
+  // A look: its files copied in at their paths, its settings looks/<name>.json for post-chain.
+  const folder = resolve(args[look + 1] ?? '')
+  const labelFile = join(folder, 'shaderera.item.json')
+  if (!existsSync(labelFile)) throw new Error(`--look takes a look's folder: no ${labelFile}`)
+  const label = JSON.parse(readFileSync(labelFile, 'utf8')) as {
+    name: string
+    type: string
+    description?: string
+    requires?: { items?: Record<string, string> }
+    files: string[]
+  }
+  if (label.type !== 'look') throw new Error(`${labelFile}: type is ${label.type}, not look`)
+  if (!label.requires?.items?.['post-chain'])
+    throw new Error(
+      `${label.name}: a look's preview applies it with post-chain, which it does not require`,
+    )
+  const settings = `looks/${label.name}.json`
+  if (!label.files.includes(settings))
+    throw new Error(`${label.name}: its settings for post-chain are ${settings}, not in its files`)
+  for (const f of label.files) {
+    mkdirSync(dirname(join(root, f)), { recursive: true })
+    copyFileSync(join(folder, f), join(root, f))
+  }
+  // Its caption, one plain sentence, as a plugin's: preview/preview.json, never in its files.
+  const captionFile = join(folder, 'preview', 'preview.json')
+  if (!existsSync(captionFile))
+    throw new Error(`${label.name}: add preview/preview.json with its caption, { "caption": "…" }`)
+  const { caption } = JSON.parse(readFileSync(captionFile, 'utf8')) as { caption?: string }
+  if (!caption) throw new Error(`${captionFile}: caption is one plain sentence`)
+  const params = ['--param', `look=${settings}`, '--param', `caption=${caption}`]
+  const config: PreviewConfig = {
+    caption,
+    states: [{ id: 'compare', label: 'Without, then with the look' }],
+    default: 'compare',
+    audio: false,
+    poster: manifest.duration * 0.75,
+  }
+  await renderPreview(label.name, config, join(folder, 'preview', 'out'), () => params, 'main')
+} else
+  for (const name of args.length > 0 ? args : names) {
+    const config = previews.get(name)
+    if (!config)
+      throw new Error(`No preview for ${name}; the plugins with one are ${names.join(', ')}`)
+    const make = join(plugins, name, 'preview', 'make.ts')
+    if (existsSync(make)) run(process.execPath, [make])
+    await renderPreview(
+      name,
+      config,
+      join(plugins, name, 'preview', 'out'),
+      (state) => ['--variant', variantOf(name, state)],
+      variantOf(name, config.default),
+    )
+  }

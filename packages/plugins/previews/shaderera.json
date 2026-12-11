@@ -79,6 +79,16 @@
         "title": "State (see the plugin's preview/preview.json)",
         "type": "string",
         "default": "all"
+      },
+      "look": {
+        "title": "Look (its settings file, as render.ts --look copies it in; empty for a plugin)",
+        "type": "string",
+        "default": ""
+      },
+      "caption": {
+        "title": "The look's caption (render.ts --look sets it)",
+        "type": "string",
+        "default": ""
       }
     }
   },
