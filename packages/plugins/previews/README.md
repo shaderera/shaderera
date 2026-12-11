@@ -18,6 +18,7 @@ packages/plugins/previews/
   src/specimen.ts                   the font previews' type specimen
   src/light-card.ts    the card in scene-linear light that post-chain and every look go through
   src/look.ts          a look's preview: that card without the look, then through it
+  src/badge.ts         a look's badge: one film-box mark, painted by the look itself
   scripts/render.ts    finds the previews, writes the variants, renders
   scripts/assemble.ts  copies the plugins in, as `add` lays them out
 ```
@@ -96,8 +97,15 @@ node scripts/render.ts --look D:/shaderera/looks/warm-negative
 
 copies the look's files in at their paths (`looks/`, gitignored) and writes the same files as a
 plugin's into the look's `preview/out/` (gitignored there), with one state, `compare`, and the
-poster at 4.5 s. To look while working, pass the look as params:
-`shaderera still 1.5 4.5 --param look=looks/warm-negative.json --param "caption=…"`.
+poster at 4.5 s, and the look's badge: `badge.png` (1080) and `badge.webp` (512).
+
+The badge is the same film-box mark for every look, coloured by the look: a paper white, a near
+black, seven hues and a grey ramp in scene-linear light go through `post-chain`'s `chainColor` with
+the look's settings and LUT. On it is the stock the look's label `resembles`, big, with LOOK beneath
+("PORTRA 400 LOOK", decision 0026 point 5), or the look's own name; never a maker's logo. The card's
+big word over the look is that stock too. To look while working, pass the look as params:
+`shaderera still 1.5 4.5 --param look=looks/warm-negative.json --param "caption=…"`, adding
+`--param part=badge` for the badge and `--param "stock=…"` for a stock.
 
 ## A new plugin
 

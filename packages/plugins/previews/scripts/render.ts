@@ -15,7 +15,8 @@
 // named into <folder>/preview/out/, the same files but one state: the light card without the look,
 // then through it (src/look.ts). It copies the look's files in at their paths (looks/, gitignored);
 // the look's settings are looks/<name>.json, applied with post-chain, and its caption is in its
-// preview/preview.json, as a plugin's.
+// preview/preview.json, as a plugin's. It also writes the look's badge (src/badge.ts), badge.png at
+// 1080 and badge.webp at 512, with the stock its label's resembles names.
 //   node scripts/render.ts [plugin...]
 //   node scripts/render.ts --look <look folder>
 //   node scripts/render.ts --variants    only write the variants, to look with `shaderera still`
@@ -216,6 +217,7 @@ if (look >= 0) {
     description?: string
     requires?: { items?: Record<string, string> }
     files: string[]
+    resembles?: { maker: string; stock: string }
   }
   if (label.type !== 'look') throw new Error(`${labelFile}: type is ${label.type}, not look`)
   if (!label.requires?.items?.['post-chain'])
@@ -235,7 +237,15 @@ if (look >= 0) {
     throw new Error(`${label.name}: add preview/preview.json with its caption, { "caption": "…" }`)
   const { caption } = JSON.parse(readFileSync(captionFile, 'utf8')) as { caption?: string }
   if (!caption) throw new Error(`${captionFile}: caption is one plain sentence`)
-  const params = ['--param', `look=${settings}`, '--param', `caption=${caption}`]
+  const stock = label.resembles?.stock ?? ''
+  const params = [
+    '--param',
+    `look=${settings}`,
+    '--param',
+    `caption=${caption}`,
+    '--param',
+    `stock=${stock}`,
+  ]
   const config: PreviewConfig = {
     caption,
     states: [{ id: 'compare', label: 'Without, then with the look' }],
@@ -243,7 +253,17 @@ if (look >= 0) {
     audio: false,
     poster: manifest.duration * 0.75,
   }
-  await renderPreview(label.name, config, join(folder, 'preview', 'out'), () => params, 'main')
+  const out = join(folder, 'preview', 'out')
+  await renderPreview(label.name, config, out, () => params, 'main')
+  // The badge (src/badge.ts): badge.png at 1080, badge.webp at 512 for the grid.
+  const stills = join(out, '.badge')
+  shaderera(['still', '0', ...params, '--param', 'part=badge', '--out', stills])
+  copyFileSync(join(stills, 'main-0.000.png'), join(out, 'badge.png'))
+  ffmpeg([
+    ...['-i', join(out, 'badge.png'), '-vf', 'scale=512:512:flags=lanczos'],
+    ...['-c:v', 'libwebp', '-q:v', '90', join(out, 'badge.webp')],
+  ])
+  rmSync(stills, { recursive: true, force: true })
 } else
   for (const name of args.length > 0 ? args : names) {
     const config = previews.get(name)

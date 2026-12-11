@@ -132,6 +132,7 @@ export const run = async (command: string, argv: readonly string[]): Promise<num
                 `  source ${i.source.origin}${i.source.generator ? ` (made with ${i.source.generator}; ${i.source.terms ?? 'terms not recorded'})` : i.source.terms ? ` (${i.source.terms})` : ''}`,
               ]
             : []),
+          ...(i.resembles ? [`  resembles ${i.resembles.maker} ${i.resembles.stock}`] : []),
           `  versions ${versions.join(', ')}`,
           `  sha256 ${found.sha256}`,
           // How to use it, from the plugin's README, so the choice is made before anything is copied.

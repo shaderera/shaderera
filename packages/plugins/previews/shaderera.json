@@ -89,6 +89,16 @@
         "title": "The look's caption (render.ts --look sets it)",
         "type": "string",
         "default": ""
+      },
+      "stock": {
+        "title": "The film stock the look resembles (its label's resembles.stock; render.ts --look sets it)",
+        "type": "string",
+        "default": ""
+      },
+      "part": {
+        "title": "'badge' for a look's badge; anything else is its card (render.ts --look renders both)",
+        "type": "string",
+        "default": "card"
       }
     }
   },

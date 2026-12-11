@@ -85,6 +85,7 @@ the folder is an error; anything merely unusual is a warning.
 | `requires.extensions` | no | package plugins it needs, installed and recorded in the project's label |
 | `files` | for copied types | paths relative to the folder, copied to the same paths in the project. A folder is copied whole. No absolute paths, no `..` |
 | `source` | for media, required for a look | where it came from: `{ "origin": "https://github.com/IBM/plex" }`. Generated media adds `generator` and that generator's `terms`; a look gives its upstream at a pinned revision as `origin`, and its licence and attribution as `terms` |
+| `resembles` | no, a look only | the film stock it resembles: `{ "maker": "Kodak", "stock": "Portra 400" }`. Shown in words, the stock name with LOOK beside it ("PORTRA 400 LOOK"), never the maker's logo; the maker is for filters. The look is still named by its result |
 
 An `extension` carries the same fields under `"shaderera"` in its package.json. Its name, version,
 description and licence come from the package, `requires.shaderera` from its
