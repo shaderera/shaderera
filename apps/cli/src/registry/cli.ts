@@ -106,7 +106,7 @@ export const run = async (command: string, argv: readonly string[]): Promise<num
           `${i.name}@${i.version}  ${i.title}`,
           `  ${i.type} · ${i.category}${i.tags.length ? ` · ${i.tags.join(', ')}` : ''}`,
           ...(i.description ? [`  ${i.description}`] : []),
-          `  licence ${i.licence} (the plugin's; the engine has its own)`,
+          `  licence ${i.licence} (the ${i.type === 'look' ? 'look' : 'plugin'}'s; the engine has its own)`,
           `  requires shaderera ${i.requires.shaderera ?? 'any'}${Object.entries(
             i.requires.extensions,
           )
