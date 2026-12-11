@@ -69,6 +69,17 @@ no halation and no bloom, all four colour stages are one pass.
 | `lut.input` | left out: a display LUT. Given (`{ transfer, gamut, range? }`): a log-to-display LUT that takes the light encoded in that space (`range` as for `input`: how the LUT takes a camera curve's codes), in place of the tone map and `toSrgb`; a look with it has no `tonemap` | |
 | `grain` | `post-film-grain`'s settings, every one given: `amount`, `size`, `color`, `midtones`; `seed` optional | its README |
 
+**A look item's JSON.** A look item ships its settings as a JSON file. Read it with `readLook`,
+which checks it with the errors `load` gives and returns it as a `Look` (a JSON import widens
+`spread` and `tint` to `number[]`, so a cast does not typecheck):
+
+```ts
+import { readLook } from './post/chain.ts'
+import warmNegative from '../looks/warm-negative.json' with { type: 'json' }
+
+const look = readLook(warmNegative)
+```
+
 The stages that come from other plugins take all their settings from the look: the chain never
 falls back on their defaults. A stage with a setting missing throws and names it.
 

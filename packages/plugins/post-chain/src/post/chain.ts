@@ -166,6 +166,18 @@ const plan = (look: Look) => {
   return { input, toLight, tonemap, lutIn, toLut }
 }
 
+/**
+ * A look read from JSON (a look item's settings file), checked with the errors `load` gives and
+ * returned typed. A JSON import widens the 3-tuples (`spread`, `tint`) to number[], so it is not
+ * a `Look` to TypeScript until it has been read here.
+ */
+export const readLook = (value: unknown): Look => {
+  if (typeof value !== 'object' || value === null || Array.isArray(value))
+    fail(`a look is a JSON object, not ${JSON.stringify(value)}`)
+  plan(value as Look)
+  return value as Look
+}
+
 const REQUIRED = {
   halation: ['amount', 'threshold', 'knee', 'radius', 'spread', 'tint'],
   bloom: ['amount', 'radius', 'threshold', 'knee', 'tint'],
