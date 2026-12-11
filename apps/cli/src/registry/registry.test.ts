@@ -889,6 +889,6 @@ test('a look is data that names the plugins applying it, its licence and its sou
   )
   const info = (await quiet('info', ['warm-negative', '--site', registry])).join('\n')
   assert.match(info, /look · Color/)
-  assert.match(info, /licence CC-BY-SA-4\.0/)
+  assert.match(info, /licence CC-BY-SA-4\.0 \(the look's;/)
   assert.match(info, /source https:\/\/example\.org\/luts@abc123 \(CC BY-SA 4\.0, by Example\)/)
 })
