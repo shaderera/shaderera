@@ -28,8 +28,13 @@ export type Word = { from: number; to: number; text: string }
 
 type Ctx = OffscreenCanvasRenderingContext2D
 
-/** The plugin the host opened, its index number (from 1) and how many plugins have a preview. */
+/**
+ * The plugin the host opened, its index number (from 1) and how many plugins have a preview. A
+ * look (params.look, its settings file) has no number: its name is the file's, index 0 of 0.
+ */
 export const placeOf = (host: Host) => {
+  const look = String(host.params.look ?? '')
+  if (look) return { item: look.replace(/^.*[\\/]/, '').replace(/\.json$/, ''), index: 0, total: 0 }
   const item = String(host.params.item ?? '')
   const schema = host.manifest.params as { properties?: { item?: { enum?: unknown } } } | undefined
   const list = schema?.properties?.item?.enum
@@ -137,7 +142,7 @@ export const createHouse = (host: Host, ctx: Ctx) => {
     ctx.textBaseline = 'alphabetic'
     ctx.fillStyle = ink.label
     ctx.textAlign = 'right'
-    ctx.fillText('SHADERERA / PLUGINS', R, 30)
+    ctx.fillText(total ? 'SHADERERA / PLUGINS' : 'SHADERERA / LOOKS', R, 30)
     ctx.fillText(item.toUpperCase(), R, 48)
   }
 
@@ -151,6 +156,7 @@ export const createHouse = (host: Host, ctx: Ctx) => {
     },
     /** The huge faint number behind everything, bottom left. */
     index() {
+      if (!index) return
       hollow(ctx, pad(index), 20, 880, {
         font: bold,
         size: 430,
@@ -273,7 +279,7 @@ export const createHouse = (host: Host, ctx: Ctx) => {
       if (corners === 'top-right') ctx.fillText(`${clock}   ${measure}`, R, 84)
       else {
         ctx.textAlign = 'left'
-        ctx.fillText(`${pad(index)} / ${pad(total)}`, L, 128)
+        if (index) ctx.fillText(`${pad(index)} / ${pad(total)}`, L, 128)
         ctx.fillText(clock, L, 862)
         ctx.fillText(measure, L, 882)
         ctx.textAlign = 'right'
