@@ -852,6 +852,7 @@ test('a look is data that names the plugins applying it, its licence and its sou
     requires: { items: { 'color-lut': '^0.1.0' } },
     source: { origin: 'https://example.org/luts@abc123', terms: 'CC BY-SA 4.0, by Example' },
     files: ['looks/warm-negative.json', 'looks/warm-negative.cube'],
+    resembles: { maker: 'Example', stock: 'Film 400' },
     ...more,
   })
   assert.equal(checkItem(label({}), 'x').item.type, 'look')
@@ -891,4 +892,19 @@ test('a look is data that names the plugins applying it, its licence and its sou
   assert.match(info, /look · Color/)
   assert.match(info, /licence CC-BY-SA-4\.0 \(the look's;/)
   assert.match(info, /source https:\/\/example\.org\/luts@abc123 \(CC BY-SA 4\.0, by Example\)/)
+  assert.match(info, /resembles Example Film 400/)
+
+  assert.deepEqual(checkItem(label({}), 'x').item.resembles, {
+    maker: 'Example',
+    stock: 'Film 400',
+  })
+  assert.equal(checkItem(label({ resembles: undefined }), 'x').item.resembles, undefined)
+  assert.throws(
+    () => checkItem(label({ resembles: { maker: 'Example' } }), 'x'),
+    /resembles needs a maker and a stock/,
+  )
+  assert.throws(
+    () => checkItem({ ...label({}), type: 'component', requires: {} }, 'x'),
+    /resembles is for a look only/,
+  )
 })

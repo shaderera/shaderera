@@ -29,16 +29,24 @@ const hudOf = (look: Look) =>
     .filter(Boolean)
     .join('   ')
 
-/** Opens the preview of the look whose settings file is at `path` (params.look) in the project. */
-export const openLook = async (host: Host, path: string): Promise<Preview> => {
+/** The look whose settings file is at `path` (params.look) in the project, checked. */
+export const readLookFile = async (host: Host, path: string): Promise<Look> => {
+  try {
+    return readLook(JSON.parse(new TextDecoder().decode(await host.io.read(path))))
+  } catch (e) {
+    throw new Error(`The look ${placeOf(host).item} (${path}): ${(e as Error).message}`, {
+      cause: e,
+    })
+  }
+}
+
+/**
+ * Opens the preview of `look`. With `stock` (the film stock it resembles), the big word over the
+ * look is that stock, and the corner word LOOK beside it reads "PORTRA 400 ... LOOK".
+ */
+export const openLook = async (host: Host, look: Look, stock: string): Promise<Preview> => {
   const { width, height, duration } = host.manifest
   const name = placeOf(host).item
-  let look: Look
-  try {
-    look = readLook(JSON.parse(new TextDecoder().decode(await host.io.read(path))))
-  } catch (e) {
-    throw new Error(`The look ${name} (${path}): ${(e as Error).message}`, { cause: e })
-  }
   const chain = createChain(host, { width, height })
   await chain.load(look)
   const card = createLightCard(host)
@@ -51,8 +59,8 @@ export const openLook = async (host: Host, path: string): Promise<Preview> => {
     { id: 'without', word: 'WITHOUT', note: 'the card, no look', look: {} as Look, hud: 'TOSRGB' },
     {
       id: 'with',
-      word: name.toUpperCase(),
-      note: 'the same card, the look',
+      word: (stock || name).toUpperCase(),
+      note: stock ? `${name}, the same card through the look` : 'the same card, the look',
       look,
       hud: hudOf(look),
     },

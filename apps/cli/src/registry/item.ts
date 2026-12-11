@@ -82,6 +82,11 @@ export type Item = {
     readonly generator?: string
     readonly terms?: string
   }
+  /**
+   * A look only (decision 0026, point 5): the film stock it resembles, shown in words as the stock
+   * name with LOOK beside it ("PORTRA 400 LOOK"), never the maker's logo. The maker is for filters.
+   */
+  readonly resembles?: { readonly maker: string; readonly stock: string }
 }
 
 const KNOWN = new Set([
@@ -97,6 +102,7 @@ const KNOWN = new Set([
   'requires',
   'files',
   'source',
+  'resembles',
 ])
 
 /**
@@ -214,6 +220,22 @@ export const checkItem = (raw: unknown, where: string): { item: Item; warnings: 
         ...(typeof s.terms === 'string' ? { terms: s.terms } : {}),
       }
   }
+  let resembles: Item['resembles']
+  if (raw.resembles !== undefined) {
+    const r = raw.resembles
+    if (type !== 'look') errors.push('resembles is for a look only: the film stock it resembles')
+    else if (
+      !isObject(r) ||
+      typeof r.maker !== 'string' ||
+      typeof r.stock !== 'string' ||
+      !r.maker ||
+      !r.stock
+    )
+      errors.push(
+        'resembles needs a maker and a stock, both words: { "maker": "Kodak", "stock": "Portra 400" }',
+      )
+    else resembles = { maker: r.maker, stock: r.stock }
+  }
   if (type === 'media' && !source) warnings.push('media without a source: say where it came from')
   if (type === 'look') {
     if (!source) errors.push('a look needs a source: where it came from, and its terms')
@@ -236,6 +258,7 @@ export const checkItem = (raw: unknown, where: string): { item: Item; warnings: 
       requires: { ...(shaderera ? { shaderera } : {}), extensions, items, packages },
       files,
       ...(source ? { source } : {}),
+      ...(resembles ? { resembles } : {}),
     },
     warnings,
   }

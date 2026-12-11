@@ -3,20 +3,30 @@
 // preview.json beside it, under the caption every preview shares. Nothing here lists the plugins:
 // scripts/render.ts finds them and writes their variants into shaderera.json. With params.look (a
 // look's settings file, copied in by `render.ts --look`) it is that look's preview instead
-// (look.ts), under params.caption.
+// (look.ts), under params.caption; with params.part 'badge', its badge (badge.ts), no caption.
 
 import type { Open } from '@shaderera/core'
+import { openBadge } from './badge.ts'
 import { createCaption } from './caption.ts'
 import { placeOf } from './house.ts'
-import { openLook } from './look.ts'
+import { openLook, readLookFile } from './look.ts'
 import { FONT_FILES, type OpenPreview, type PreviewConfig } from './preview.ts'
 
 const open: Open = async (host) => {
   for (const [path, family] of FONT_FILES) await host.io.font(path, family)
   const look = String(host.params.look ?? '')
   if (look) {
-    const preview = await openLook(host, look)
     const name = placeOf(host).item
+    const stock = String(host.params.stock ?? '')
+    const settings = await readLookFile(host, look)
+    if (host.params.part === 'badge') {
+      const badge = await openBadge(host, settings, name, stock)
+      return {
+        render: (t, o) => badge.render(t, o),
+        inspect: async (t) => (await badge.inspect?.(t)) ?? null,
+      }
+    }
+    const preview = await openLook(host, settings, stock)
     const caption = createCaption(host, name, String(host.params.caption ?? ''))
     return {
       async render(t, o) {
