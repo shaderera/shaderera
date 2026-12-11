@@ -114,9 +114,13 @@ export const openBadge = async (
     ctx.fillStyle = ink
     ctx.font = `26px "${FONT.mono}"`
     ctx.textAlign = 'left'
-    ctx.fillText(name, inner.l, box.y + box.h - 56)
+    const note = stock ? 'A LOOK, NOT THE FILM' : 'A LOOK'
+    // A long name goes on its own line above the note, so the two never overlap.
+    const apart =
+      ctx.measureText(name).width + ctx.measureText(note).width + 32 <= inner.r - inner.l
+    ctx.fillText(name, inner.l, box.y + box.h - (apart ? 56 : 96))
     ctx.textAlign = 'right'
-    ctx.fillText(stock ? 'A LOOK, NOT THE FILM' : 'A LOOK', inner.r, box.y + box.h - 56)
+    ctx.fillText(note, inner.r, box.y + box.h - 56)
   }
 
   return {
