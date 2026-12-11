@@ -349,6 +349,7 @@ _Avoid_: effect, style, look plugin
 A finished appearance picked by eye: settings and data files (a LUT, a curve) for the plugins
 it requires, with a preview, named by its result ("Warm negative", "Banknote", "Old monitor").
 Adding a look adds the plugins it needs and changes nothing until the film calls them. Each look
-names its own licence and source; looks come from `shaderera/looks`, public. Looks may resemble
+names its own licence and source; looks come from `shaderera/looks`, public. A look may show the
+film stock it resembles as words ("PORTRA 400 LOOK"), never the maker's logo. Looks may resemble
 each other; plugins may not ([0026](docs/adr/0026-looks.md)).
 _Avoid_: preset (a plugin of data that carries no taste), style, effect, template, filter
