@@ -1,6 +1,7 @@
 # 0026: Looks, a finished appearance to pick by eye
 
-Drafted 2026-10-25; owner decided 2026-12-11. Amends [0014](0014-plugins-in-one-cli.md).
+Drafted 2026-10-25; owner decided 2026-12-11; point 5 amended by the owner the same day (how a
+look shows the stock it resembles). Amends [0014](0014-plugins-in-one-cli.md).
 
 **Context.** A plugin is a mechanism: `color-lut` applies a `.cube`, `color-spaces` converts a
 camera log, and grain adds grain, with every number a parameter. That suits experts and their
@@ -52,9 +53,17 @@ applied in one click) and a template (a whole project). Shaderera had the first 
    - Looks may repeat each other, since they cost little to make. Plugins may not (point 2).
 5. **A look is named by its result,** with no category prefix, so it can't be mistaken for a
    plugin: `warm-negative`, `banknote`, `old-monitor`. It never takes a brand's or a title's
-   name: no film stock, maker or film title. A stock it resembles may appear in its tags and
-   description as "inspired by", never as a claim that it is that stock or is endorsed by its maker
-   ([TRADEMARKS.md](../../TRADEMARKS.md)).
+   name: no film stock, maker or film title.
+   - **The stock it resembles is shown, in words.** People find a film look by the stock they know
+     ("the Portra one"), not by our name for it. A look may say which stock it resembles in an
+     optional `resembles` field of its label, `{ "maker": "Kodak", "stock": "Portra 400" }`.
+     Its badge, its card and the site show the stock name big in our own type with a small **LOOK**
+     beside it ("PORTRA 400 LOOK"); the site may filter by maker. The word LOOK stays: the bare
+     stock name on a badge would claim the look is the maker's film.
+   - **Never a maker's logo, box art or trade dress,** and never a claim that the look is that stock
+     or is endorsed by its maker. The maker owns the logo and the packaging; a name used to say what
+     a look resembles is ours to write ([TRADEMARKS.md](../../TRADEMARKS.md)). The owner weighed
+     showing the bare name and makers' logos, as some film-look apps do, and chose this instead.
 6. **Looks live in a public repository, `shaderera/looks`, not in this one.**
    - This repository stays MIT throughout. Looks carry their sources' licences, and some of those
      are not MIT, for example CC BY-SA.
@@ -98,7 +107,8 @@ applied in one click) and a template (a whole project). Shaderera had the first 
 - The glossary gains **Look** and **Technique plugin**, and **Plugin** says looks are the other
   kind of item.
 - `apps/cli/src/registry/item.ts` gains type `look`. A look's `requires` must name at least one
-  plugin, and the category Looks becomes Post.
+  plugin, and the category Looks becomes Post. A look's label may carry `resembles`
+  (`maker` and `stock`, both strings), and only a look's.
 - The site builds `/r` from `shaderera/looks` as well as `packages/plugins/`.
 - Every look has a preview rendered by its own plugins, like every plugin (0014, point 5).
 - The rename of the `look-*` plugins is its own change, with every doc, guide and test that names
