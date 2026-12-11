@@ -1,6 +1,6 @@
 {
   "name": "create-shaderera",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Start a Shaderera project: npm create shaderera@latest my-film",
   "license": "MIT",
   "homepage": "https://github.com/shaderera/shaderera",
