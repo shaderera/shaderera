@@ -1,9 +1,18 @@
 import assert from 'node:assert/strict'
-import { cpSync, readFileSync, renameSync, statSync, utimesSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
+import { linkedFilm } from '../fixtures/linked.ts'
 import { tempDir } from '../fixtures/temp.ts'
 import { createNodeSession, notProject } from './session.ts'
 
@@ -78,4 +87,68 @@ test('installs, builds, renders and driver logs do not reopen the source; the pr
     'versionsNotes.md',
   ])
     assert.ok(!notProject(file), file)
+})
+
+test('an edit to a linked file, or to one outside the project, reopens the source (#872)', async () => {
+  const { base, root, colour, half } = linkedFilm()
+  const session = createNodeSession(root)
+  const grey = async () => {
+    const { child } = await session.open()
+    return { child, grey: ((await child.inspect(0)) as { grey: number }).grey }
+  }
+  try {
+    const first = await grey()
+    assert.equal(first.grey, 100)
+    assert.equal((await grey()).child, first.child, 'nothing changed, and the source reopened')
+    colour(180)
+    const linked = await grey()
+    assert.equal(linked.grey, 90)
+    half('n / 3')
+    const outside = await grey()
+    assert.equal(outside.grey, 60)
+    assert.equal((await grey()).child, outside.child, 'reopened with no edit since')
+
+    // A file dated ahead of the clock reopens the source once, not at every call.
+    const file = join(base, 'lib', 'half.ts')
+    const ahead = new Date(Date.now() + 3600_000)
+    utimesSync(file, ahead, ahead)
+    const dated = await grey()
+    assert.notEqual(dated.child, outside.child)
+    assert.equal((await grey()).child, dated.child, 'a time ahead of the clock reopens every call')
+    // An older file put in its place counts too.
+    half('n / 9')
+    utimesSync(file, new Date(0), new Date(0))
+    assert.equal((await grey()).grey, 20)
+
+    // A file that is gone: the build says so, instead of an answer from the old film.
+    rmSync(file)
+    await assert.rejects(session.open(), /half\.ts/)
+    half('n / 2')
+    assert.equal((await grey()).grey, 90)
+  } finally {
+    session.close()
+  }
+})
+
+test('an edit to a linked file while the source opens is not missed (#872)', async () => {
+  const { root } = linkedFilm()
+  const entry = join(root, 'src', 'composition.ts')
+  // The source edits the linked file itself, once, as it opens: after the build read it.
+  writeFileSync(
+    entry,
+    `import { writeFileSync } from 'node:fs'\n${readFileSync(entry, 'utf8').replace(
+      'const canvas =',
+      "if (colour === 200) writeFileSync('src/shared/colour.ts', 'export const colour = 60')\n  const canvas =",
+    )}`,
+  )
+  const session = createNodeSession(root, { trusted: true })
+  try {
+    const first = (await session.open()).child
+    assert.deepEqual(await first.inspect(0), { grey: 100 })
+    const second = (await session.open()).child
+    assert.deepEqual(await second.inspect(0), { grey: 30 })
+    assert.equal((await session.open()).child, second)
+  } finally {
+    session.close()
+  }
 })
