@@ -178,3 +178,25 @@ test("a closed host's build goes at the next build in this process, an open host
     await b.close()
   }
 })
+
+test("a film runs without the V8 step that swapped its sound clips' numbers, on the Node that has it (#877)", {
+  skip: !process.versions.v8.startsWith('13.6.') && 'another V8',
+}, async () => {
+  const root = tempDir('osr')
+  cpSync(tiny, root, { recursive: true, filter: (p) => !p.includes('.shaderera') })
+  writeFileSync(
+    join(root, 'src', 'composition.ts'),
+    `export default ({ io }) => {
+  const canvas = io.canvas(64, 36)
+  return { render: async () => ({ color: canvas }), inspect: async () => process.execArgv }
+}
+`,
+  )
+  const project = await findProject(root)
+  const child = await openChild(project, { entryFile: await buildForNode(project) })
+  try {
+    assert.ok(((await child.inspect(0)) as string[]).includes('--no-osr-from-maglev'))
+  } finally {
+    await child.close()
+  }
+})

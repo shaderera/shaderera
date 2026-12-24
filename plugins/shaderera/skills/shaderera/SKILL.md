@@ -114,9 +114,10 @@ in `node_modules/shaderera/docs/delivery.md`. Reach for these when the case come
   writes the sidecars, with no frame rendered.
 - **After a delivery:** run `npx shaderera prune --dry-run` and tell the person what it would
   free and what `out/` holds. Never delete `out/`, `versions/` or jobs without asking.
-- **A long render on several machines:** `plan --job <j> --chunks n`, `render --job <j> --chunk
-  i` on each machine, `plan --status --plan <dir>` for what is done, missing or stale, then
-  `assemble --plan <dir>`.
+- **A long render (over about half an hour), or one on several machines:** `plan --job <j>
+  --chunks n`, `render --job <j> --chunk i` for each chunk, here or on each machine, `plan --status
+  --plan <dir>` for what is done, missing or stale, then `assemble --plan <dir>`. A stopped
+  `render` keeps nothing; a plan keeps its finished chunks.
 - **Expensive films** (frames that take seconds, a bake): `guides/speed.md`.
 
 ## 5. shaderera.com and the studio

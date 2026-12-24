@@ -424,3 +424,49 @@ test('exportFrames re-checks a sequential source at 8 frames at most, so its cos
   // One step a frame for the export, at most one replay of the film for each re-checked frame.
   assert.ok(steps <= frames * 9, `${steps} steps for ${frames} frames`)
 })
+
+test('exportFrames asks how many hosts are left: a host that goes gets no later frame, nor a share of the re-check (#868)', async () => {
+  for (const left of [2, 1]) {
+    const first: number[] = []
+    const again: number[] = []
+    const sent: number[] = []
+    const inspected: { t: number; host: number }[] = []
+    let active = 4
+    await exportFrames({
+      fps: 1,
+      from: 0,
+      to: 24,
+      hosts: () => active,
+      ahead: 8,
+      render: async (t, host) => {
+        assert.ok(host < active, `host ${host} of ${active}`)
+        ;(sent.length === 24 ? again : first).push(host)
+        return new Uint8Array([t])
+      },
+      inspect: async (t, host) => {
+        inspected.push({ t, host })
+        return { t }
+      },
+      sink: { write: async (p) => void sent.push(p[0] as number), end: async () => {} },
+      onFrame: (i) => {
+        if (i === 5) active = left
+      },
+    })
+    // Every frame once and in order, the frames asked before it went on the hosts they went to.
+    assert.deepEqual(
+      sent,
+      Array.from({ length: 24 }, (_, i) => i),
+    )
+    assert.equal(first.length, 24)
+    assert.deepEqual(
+      [...new Set(first.slice(14))].sort(),
+      Array.from({ length: left }, (_, i) => i),
+    )
+    // The re-check: shared by the hosts left, each frame on another host than its first where
+    // there are two.
+    assert.equal(again.length, 24)
+    for (let h = 0; h < left; h++) assert.equal(again.filter((x) => x === h).length, 24 / left)
+    if (left === 2)
+      for (const { t, host } of inspected.slice(24)) assert.notEqual(first[t], host, `frame ${t}`)
+  }
+})

@@ -183,6 +183,8 @@ export const renderReusing = async (
     onFrame?: (i: number, n: number, phase?: 'recheck') => void
     /** More hosts the changed chunks' frames go round, besides `child`: the caller closes them. */
     extra?: readonly Child[]
+    /** All of them stay when memory runs low (renderChunk). */
+    keep?: boolean
   },
 ): Promise<{ plan: Plan; rendered: ChunkRecord[]; samples: number; fixed: number[] }> => {
   const oldDir = resolve(o.reuse)
@@ -248,7 +250,17 @@ export const renderReusing = async (
   const rendered: ChunkRecord[] = []
   for (const c of plan.chunks)
     if (!c.reused)
-      rendered.push(await renderChunk([child, ...(o.extra ?? [])], plan, c.index, o.dir, o.onFrame))
+      rendered.push(
+        await renderChunk(
+          [child, ...(o.extra ?? [])],
+          plan,
+          c.index,
+          o.dir,
+          o.onFrame,
+          undefined,
+          o.keep,
+        ),
+      )
   const samples = [...checked].filter(([f, same]) => same && !changed[f]).length
   return { plan, rendered, samples, fixed }
 }

@@ -1,10 +1,12 @@
-import { existsSync, readdirSync, renameSync, rmSync } from 'node:fs'
-import { dirname, join, relative, resolve, sep } from 'node:path'
+import { existsSync, readdirSync, realpathSync, renameSync, rmSync } from 'node:fs'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { stripVTControlCharacters } from 'node:util'
 import { build } from 'vite'
 import { alive } from '../deliver/claim.ts'
 import { packageOf } from '../project/dependencies.ts'
+import { isSecret, slash, validPath } from '../project/revisions.ts'
 import { stamp } from '../stamp/plugin.ts'
+import { outside } from './inside.ts'
 import type { Project } from './project.ts'
 
 let builds = 0
@@ -69,23 +71,62 @@ const sweep = (dir: string) => {
 }
 
 /**
+ * The files among a film's modules (`ids`, as Vite names them) that a revision of the project at
+ * `root` does not hold: behind a link, outside the project, or in it but left out (out/, a file
+ * with secrets). Real paths. An installed package's files are not named: a job records those.
+ */
+export const unheldFiles = (root: string, ids: Iterable<string>): string[] => {
+  const project = realpathSync.native(root)
+  const files = new Set<string>()
+  for (const id of ids) {
+    if (!isAbsolute(id)) continue
+    let file: string
+    try {
+      file = realpathSync.native(id.replace(/\?.*$/, ''))
+    } catch {
+      // A module no file holds (a plugin's).
+      continue
+    }
+    if (file.split(sep).includes('node_modules')) continue
+    if (
+      outside(project, file) ||
+      !validPath(slash(relative(project, file))) ||
+      isSecret(file, basename(file))
+    )
+      files.add(file)
+  }
+  return [...files].sort()
+}
+
+/**
  * Builds the project's entry (and manifest.dom, for its imports) for Node with the project's own
  * Vite config: one ES module at `<root>/.shaderera/node/<pid>-<n>/entry.js`, with dependencies left
  * external (Vite's SSR default). Each build has its own folder, so two commands on one project at
  * once (a check while a still renders) never empty each other's build; folders of exited
  * processes are removed. `packages` names the installed packages the build imports, which a render
- * job freezes. A build error is plain text (plainError).
+ * job freezes, and `unheld` its modules a revision does not hold (unheldFiles). A build error is
+ * plain text (plainError).
  */
 export const buildNode = async (
   project: Project,
-): Promise<{ entryFile: string; packages: string[] }> => {
+): Promise<{ entryFile: string; packages: string[]; unheld: string[] }> => {
   const dir = join(project.root, '.shaderera', 'node')
   sweep(dir)
   const outDir = join(dir, `${process.pid}-${builds++}`)
+  // Every module it read, not only those with code in a chunk: a constant is inlined from its file.
+  let modules: string[] = []
   const result = await build({
     root: project.root,
     logLevel: 'silent',
-    plugins: project.manifest.stamp ? [stamp({ root: project.root })] : [],
+    plugins: [
+      ...(project.manifest.stamp ? [stamp({ root: project.root })] : []),
+      {
+        name: 'shaderera-modules',
+        buildEnd() {
+          modules = [...this.getModuleIds()]
+        },
+      },
+    ],
     build: {
       ssr: true,
       outDir,
@@ -109,7 +150,11 @@ export const buildNode = async (
           const name = packageOf(specifier)
           if (name) packages.add(name)
         }
-  return { entryFile: join(outDir, 'entry.js'), packages: [...packages].sort() }
+  return {
+    entryFile: join(outDir, 'entry.js'),
+    packages: [...packages].sort(),
+    unheld: unheldFiles(project.root, modules),
+  }
 }
 
 export const buildForNode = async (project: Project): Promise<string> =>

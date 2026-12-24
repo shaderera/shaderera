@@ -13,6 +13,7 @@ import { exportFrames, frameTimes } from '@shaderera/core'
 import { type FrameValues, fpsFraction, type LightLevels } from '@shaderera/core/host'
 import { ffmpegSink, type Input, requireFfmpeg, stallSeconds } from '../cli/ffmpeg.ts'
 import type { Child, HostIdentity } from '../node/child.ts'
+import { watchMemory } from '../node/host-memory.ts'
 import { frameError } from '../node/open-host.ts'
 import { type Job, safeName, videoOptionsOf } from '../project/jobs.ts'
 import { hashFile } from '../project/revisions.ts'
@@ -242,7 +243,8 @@ export const refuseOtherPlan = (dir: string, job: Pick<Job, 'name' | 'id'>) => {
  * (claim.ts): refused while another live process renders it; once claimed, the partials earlier renders of it left are removed. The old
  * record goes before the file is replaced and the new one is written to a temp file and renamed,
  * so a file is never paired with another render's record. `signal` (Ctrl-C) stops it between
- * frames, leaving no partial and no claim.
+ * frames, leaving no partial and no claim. When memory runs low, hosts after the first are closed
+ * (watchMemory) unless `keep`; one closed already, by an earlier chunk, gets no frames.
  */
 export const renderChunk = async (
   hosts: readonly [Child, ...Child[]],
@@ -251,6 +253,7 @@ export const renderChunk = async (
   dir: string,
   onFrame?: (i: number, n: number, phase?: 'recheck') => void,
   signal?: AbortSignal,
+  keep = false,
 ): Promise<ChunkRecord> => {
   requireFfmpeg()
   const chunk = plan.chunks[index]
@@ -274,7 +277,7 @@ export const renderChunk = async (
     // Nobody else renders this chunk now: whatever earlier renders of it left goes.
     removePartials(out, '.partial.mkv', true)
     removePartials(`${out}.json`, '.tmp', true)
-    return await renderClaimed(hosts, plan, chunk, out, claimed.ours, onFrame, signal)
+    return await renderClaimed(hosts, plan, chunk, out, claimed.ours, onFrame, signal, keep)
   } finally {
     claimed.release()
   }
@@ -282,15 +285,18 @@ export const renderChunk = async (
 
 /** renderChunk's render, once the chunk is claimed. */
 const renderClaimed = async (
-  hosts: readonly [Child, ...Child[]],
+  given: readonly [Child, ...Child[]],
   plan: Plan,
   chunk: Plan['chunks'][number],
   out: string,
   ours: () => boolean,
   onFrame?: (i: number, n: number, phase?: 'recheck') => void,
   signal?: AbortSignal,
+  keep = false,
 ): Promise<ChunkRecord> => {
-  const child = hosts[0]
+  const child = given[0]
+  const hosts = given.filter((h) => !h.retired)
+  const memory = watchMemory(hosts, { keep })
   const index = chunk.index
   const partial = `${out}.${process.pid}.partial.mkv`
   const json = `${out}.json`
@@ -336,24 +342,29 @@ const renderClaimed = async (
       to: chunk.to,
       // exportFrames sends the frames round the hosts, and splits its re-check between them.
       render: async (t, host) => {
+        memory.asked(t, host)
         try {
           const r = await (hosts[host] as Child).render(t, 'final', plan.input)
           if (r.light) light.push(r.light)
           return r.pixels
         } catch (error) {
-          throw frameError(error, t, plan.fps, hosts.length)
+          throw frameError(error, t, plan.fps, memory.active())
         }
       },
       inspect: child.has.inspect ? (t, host) => (hosts[host] as Child).inspect(t) : undefined,
       sequential: Boolean(child.has.sequential),
       values: valuesOf(plan.input),
       sink,
-      onFrame: onFrame && ((i, n) => onFrame?.(i, n)),
+      onFrame: (i, n, t) => {
+        memory.written(i, n, t)
+        onFrame?.(i, n)
+      },
       onRecheck: onFrame && ((i, n) => onFrame?.(i, n, 'recheck')),
       signal,
       ahead: hosts.length * 2,
-      hosts: hosts.length,
+      hosts: memory.active,
     })
+    await memory.settled()
     if (isHdr(plan.input) && light.length < frames)
       throw new Error(`Chunk ${index}'s host gave no light levels with its ${plan.input} frames.`)
     if (frames !== chunk.frames)

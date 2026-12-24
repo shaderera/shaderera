@@ -14,6 +14,7 @@ import { open, parseRendering } from './args.ts'
 import { clockWarning } from './clock.ts'
 import { EXIT, type Finding } from './findings.ts'
 import { footageFix } from './frame-time.ts'
+import { linkedWarning } from './linked.ts'
 import { words16 } from './matte64.ts'
 import { direct, eachVariant, type Output } from './variants.ts'
 
@@ -262,6 +263,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     }
   }
   drawnNotes.clear()
+  unheld.clear()
   for (const notes of [keyGaps, deepFootage])
     for (const file of notes.keys()) if (ours(root, file)) notes.delete(file)
   const exit = Math.max(typed, await eachVariant(values, checkOne, { json: values.json === true }))
@@ -277,6 +279,11 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     if (!values.json) direct.log(`! ${message}`)
     direct.found({ code, severity: 'warning', message })
   }
+  const linked = linkedWarning(root, [...unheld].sort())
+  if (linked) {
+    if (!values.json) direct.log(`! ${linked}`)
+    direct.found({ code: 'linked-source', severity: 'warning', message: linked })
+  }
   return exit
 }
 
@@ -285,6 +292,8 @@ export const run = async (argv: readonly string[]): Promise<number> => {
  * variant ran: an info, never a failure.
  */
 const drawnNotes = new Set<string>()
+/** The modules every variant's film used that a revision does not hold, named once after them. */
+const unheld = new Set<string>()
 
 /**
  * One variant's check. `--json`: its report as MCP `check` gives it, and no lines; the findings
@@ -295,6 +304,7 @@ const checkOne = async (
   given: Output,
 ): Promise<number> => {
   const { project, child } = await open(v)
+  for (const file of child.unheld ?? []) unheld.add(file)
   const out = v.json ? { ...given, log: () => {} } : given
   try {
     const r = await checkChild(child, project.manifest, {

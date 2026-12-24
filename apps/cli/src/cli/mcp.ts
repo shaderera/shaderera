@@ -48,7 +48,7 @@ import { crop, objectRegion, parseRegion, type Region } from './crop.ts'
 import { errorFinding } from './findings.ts'
 import { valueAt } from './inspect.ts'
 import { studios } from './mcp-studio.ts'
-import { exportVideo, extensionOf } from './render.ts'
+import { checkOut, exportVideo, extensionOf } from './render.ts'
 import { revisionHosts } from './revision-host.ts'
 import { stillTimes } from './still.ts'
 import { nameOf, sameAsMain, variantList } from './variants.ts'
@@ -432,7 +432,10 @@ const tools: [string, string, { [k: string]: object }, string[], Annotations][] 
     {
       from: at('The start'),
       to: at('The end'),
-      out: say(str, 'The file, inside the project (default under out/).'),
+      out: say(
+        str,
+        'The file, inside the project (default under out/): .mp4, or .mov for a ProRes job.',
+      ),
       draft: say(
         { oneOf: [{ type: 'number' }, { const: true }] },
         'A review render this many pixels high (true: 360), at full fps, beside the final as out/<name>-draft.mp4. Not with job.',
@@ -1021,6 +1024,16 @@ export const createServer = (
     const onComments = commentTools[name]
     if (onComments) return onComments(root, a)
     if (name === 'still' && a.file !== undefined) return fileSheet(root, a)
+    if (name === 'render' && typeof a.out === 'string') {
+      const job = typeof a.job === 'string' ? readJob(root, a.job) : undefined
+      // A png job is refused below, whatever its out.
+      if (job?.delivery.format !== 'png')
+        checkOut(
+          a.out,
+          job ? videoOptionsOf(job.delivery) : {},
+          job ? job.range === 'hdr10' : a.hdr10 === true,
+        )
+    }
     // A variant or params get their own child, closed with the call; the session's child is the
     // server's own variant (`--variant`), with the defaults.
     if (Array.isArray(a.params)) throw new Error('params is an object of name → value.')

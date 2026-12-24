@@ -660,6 +660,13 @@ test("render of a job renders the job's frozen delivery, not a default mp4", {
   await createJob(root, { by: 'agent', name: 'master', delivery: { format: 'prores-hq' } })
   const { call, close } = await connect(root)
   try {
+    await assert.rejects(
+      call('render', { job: 'master', out: 'out/m.mp4' }),
+      /Write --out out\/m\.mov/,
+    )
+    await assert.rejects(call('render', { out: 'out/m.wav' }), /Write --out out\/m\.mp4/)
+    // Refused before the session's host opened: nothing was built.
+    assert.equal(existsSync(join(root, '.shaderera', 'node')), false)
     const r = await call('render', { job: 'master' })
     assert.match(r.out, /master\.mov$/)
     assert.equal(r.probe.video.codec, 'prores')

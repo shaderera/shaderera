@@ -45,6 +45,7 @@ import {
   type RenderTime,
   renderTime,
   resetRenderTime,
+  timeFile,
   timeFrame,
 } from '../runner/render-time.ts'
 import { adapterLine, softwareAdapter } from './adapter.ts'
@@ -186,9 +187,15 @@ const counted = async <T>(run: () => Promise<T>, timer: FrameTimer): Promise<T> 
 
 /**
  * Where the render calls' time went since the last reset (render-time.ts): what `render` prints;
- * and the io.video frames the latest render call asked for (review's `footage-hold`).
+ * the io.video frames the latest render call asked for (review's `footage-hold`); and the memory
+ * this process holds now and held at most, in bytes (host-memory.ts; none from the browser host).
  */
-export type HostProfile = { time: RenderTime; footage?: FootageAsk[]; drawn?: Drawn }
+export type HostProfile = {
+  time: RenderTime
+  footage?: FootageAsk[]
+  drawn?: Drawn
+  memory?: { rss: number; peak: number }
+}
 
 /**
  * One Dawn per process: a second native Dawn (a library that installs its own `webgpu`, such as a
@@ -431,10 +438,12 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
       range === 'hdr10' && device && hdr10 ? hdrCompositor(device, width, height, hdr10) : undefined
     compositor = device && !hdr ? gpuCompositor(device, width, height) : undefined
     const read = (path: string) =>
-      recorded(
-        'read',
-        path,
-        async () => new Uint8Array(await readFile(insideForRead(m.root, path))),
+      timeFile(() =>
+        recorded(
+          'read',
+          path,
+          async () => new Uint8Array(await readFile(insideForRead(m.root, path))),
+        ),
       )
     const host: Host = {
       manifest: m.manifest,
@@ -452,13 +461,15 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
         }),
         canvas: (w, h) => createCanvas(w, h) as unknown as OffscreenCanvas,
         font: (path, family) =>
-          recorded('font', path, async () => {
-            const file = insideForRead(m.root, path)
-            if (!GlobalFonts.registerFromPath(file, family)) {
-              throw new Error(`Could not load the font ${path}.`)
-            }
-            fonts.fonts.push({ family, path: file })
-          }),
+          timeFile(() =>
+            recorded('font', path, async () => {
+              const file = insideForRead(m.root, path)
+              if (!GlobalFonts.registerFromPath(file, family)) {
+                throw new Error(`Could not load the font ${path}.`)
+              }
+              fonts.fonts.push({ family, path: file })
+            }),
+          ),
       },
     }
     const module = await import(pathToFileURL(m.entryFile).href)
@@ -564,6 +575,11 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
         time: renderTime(),
         footage: footageAsked(),
         drawn: drawnSoFar(),
+        // maxRSS is in KB.
+        memory: {
+          rss: process.memoryUsage.rss(),
+          peak: process.resourceUsage().maxRSS * 1024,
+        },
       }
       if (m.reset) resetRenderTime()
       return profile

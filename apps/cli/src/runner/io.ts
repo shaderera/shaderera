@@ -3,7 +3,7 @@
 import type { Baked, DecodedImage, Footage, FootageSpace, Io, VideoColour } from '@shaderera/core'
 import { sha256 } from '@shaderera/core'
 import { decodeImage } from './image.ts'
-import { noteClip, noteFootage, noteStill, timeVideo } from './render-time.ts'
+import { noteClip, noteFootage, noteStill, timeFile, timeVideo } from './render-time.ts'
 
 /** What a host asks of the CLI's process (node/services.ts). */
 export type Ask = {
@@ -111,7 +111,8 @@ export const stillOf = (
 
 /**
  * The ports over a host's `read` and its way to the CLI's process. The waits on `io.video` frames
- * inside render are timed, and the clips and stills opened noted (render-time.ts).
+ * and files inside render are timed (a host times its own `read`), and the clips and stills opened
+ * noted (render-time.ts).
  */
 export const extraIo = (
   read: (path: string) => Promise<Uint8Array>,
@@ -125,9 +126,9 @@ export const extraIo = (
       let image = images.get(key)
       if (!image) {
         const maxSize = options?.maxSize
-        image = ask
-          .image(path, maxSize)
-          .then(async (still) => still ?? decodeImage(await read(path), path, maxSize))
+        image = timeFile(() => ask.image(path, maxSize)).then(
+          async (still) => still ?? decodeImage(await read(path), path, maxSize),
+        )
         images.set(key, image)
       }
       return image
@@ -182,17 +183,17 @@ export const extraIo = (
       const parts = [key]
       for (const path of inputs) parts.push(path, await sha256(await read(path)))
       const hash = await sha256(text.encode(parts.join('\0')))
-      const kept = await ask.cacheGet(hash)
+      const kept = await timeFile(() => ask.cacheGet(hash))
       if (kept) return kept
       const made = await make()
       if (!(made instanceof Uint8Array))
         throw new Error(`io.cache(${key}): make must return a Uint8Array.`)
-      await ask.cachePut(hash, made)
+      await timeFile(() => ask.cachePut(hash, made))
       return made
     },
     bake: async (name): Promise<Baked> => {
-      const { frames } = await ask.bakeOpen(name)
-      const read = (index: number) => ask.bakeFrame(name, index)
+      const { frames } = await timeFile(() => ask.bakeOpen(name))
+      const read = (index: number) => timeFile(() => ask.bakeFrame(name, index))
       return {
         frames,
         read,
