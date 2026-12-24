@@ -267,6 +267,9 @@ export const openChild = async (
 ): Promise<Child> => {
   const execArgv = [
     '--enable-source-maps',
+    // Node 24's V8 can leave a hot loop's function with another call's numbers when it moves the loop
+    // from Maglev to TurboFan: a sound clip came back at the next clip's time (#877).
+    ...(process.versions.v8.startsWith('13.6.') ? ['--no-osr-from-maglev'] : []),
     // The root as written and as its real path: Node checks the real one, and a project under a
     // link (macOS's /var/folders is /private/var/folders) was refused its own files (#697).
     ...(o.trusted
