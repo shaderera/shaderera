@@ -20,6 +20,28 @@ export type RenderTime = {
 // module's imports run first, so its own reads are never counted as the film's.
 const now = performance.now.bind(performance)
 
+/** Runs `run` once the work now on the thread is done: a browser's worker has no setImmediate. */
+const soon: (run: () => void) => void =
+  typeof setImmediate === 'function'
+    ? setImmediate
+    : (run) => {
+        const { port1, port2 } = new MessageChannel()
+        port1.onmessage = () => {
+          port1.close()
+          run()
+        }
+        port2.postMessage(null)
+      }
+
+/** When the thread is first free from now on, in ms: until then it draws, whatever is on its way. */
+const whenFree = () => {
+  const free = { at: Number.POSITIVE_INFINITY }
+  soon(() => {
+    free.at = now()
+  })
+  return free
+}
+
 const state = {
   renders: 0,
   renderMs: 0,
@@ -27,7 +49,9 @@ const state = {
   readMs: 0,
   composeMs: 0,
   rendering: false,
-  /** The waits that ended inside the current render call, from its start at the earliest. */
+  /** When the current render call first left the thread free. */
+  free: { at: 0 },
+  /** The waits of the current render call: those that ended in it, while it left the thread free. */
   video: [] as Wait[],
   files: [] as Wait[],
   /** The next render call is not counted: the first after a reset compiles its shaders. */
@@ -93,10 +117,10 @@ export const noteLayers = (layers: readonly { readonly color: unknown }[]) => {
     else if (typeof GPUTexture !== 'undefined' && color instanceof GPUTexture) drawn.gpu = true
 }
 
-/** The time the waits cover, from `start`: waits at once, or one inside another, count once. */
-const covered = (waits: readonly Wait[], start: number): number => {
+/** The time the waits cover: waits at once, or one inside another, count once. */
+const covered = (waits: readonly Wait[]): number => {
   let ms = 0
-  let end = start
+  let end = 0
   for (const [from, to] of [...waits].sort((a, b) => a[0] - b[0])) {
     if (to <= end) continue
     ms += to - Math.max(from, end)
@@ -131,6 +155,7 @@ export const resetRenderTime = () => {
 export const timeRender = async <T>(run: () => Promise<T>): Promise<T> => {
   const start = now()
   state.rendering = true
+  state.free = whenFree()
   state.asked = []
   state.video = []
   state.files = []
@@ -142,20 +167,31 @@ export const timeRender = async <T>(run: () => Promise<T>): Promise<T> => {
     else {
       state.renders++
       state.renderMs += now() - start
-      const videoMs = covered(state.video, start)
+      const videoMs = covered(state.video)
       state.videoMs += videoMs
-      state.readMs += covered([...state.video, ...state.files], start) - videoMs
+      state.readMs += covered([...state.video, ...state.files]) - videoMs
     }
   }
 }
 
-/** Runs a wait and adds it to `kind`'s of the render call it ended in, if any. */
+/**
+ * Runs a wait and adds it to `kind`'s of the render call it ended in, if any: what `wait` does on
+ * the thread at once (a font registered), then from when the thread is free, so drawing done before
+ * the film awaits what it asked for is not a wait.
+ */
 const timeWait = async <T>(kind: 'video' | 'files', wait: () => Promise<T>): Promise<T> => {
+  const add = (from: number) => {
+    const to = now()
+    if (state.rendering && from < to) state[kind].push([from, to])
+  }
   const from = now()
+  const done = wait()
+  add(from)
+  const free = whenFree()
   try {
-    return await wait()
+    return await done
   } finally {
-    if (state.rendering) state[kind].push([from, now()])
+    add(Math.max(free.at, state.free.at))
   }
 }
 

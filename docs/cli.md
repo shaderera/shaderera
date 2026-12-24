@@ -672,8 +672,8 @@ time: idle) or set the pace (busy). The waits on files are `io.read`, `io.font`,
 `io.image`, `io.cache` and `io.bake` read and write, a still the CLI decodes for the hosts
 included; a still or a bake frame the host decodes itself (a still too large for the cache) and
 `io.cache`'s `make` count as drawing. Waits at the same time count once, as `io.video`'s when one
-of its frames is among them, and what was asked for ahead counts only in the `render` call it
-comes in. With several hosts the host's figures are each host's, so they count once over the
+of its frames is among them. What was asked for ahead counts only in the `render` call it comes in,
+and only from when the film's own work first leaves the host free to wait. With several hosts the host's figures are each host's, so they count once over the
 hosts. While the encoder is idle, the host's four over the hosts plus the time each frame waited
 on the encoder add up to the wall time a frame within a quarter of it: the rest is the CLI's own
 work on each frame and, in the browser host, laying out the film's `dom`, which none of them

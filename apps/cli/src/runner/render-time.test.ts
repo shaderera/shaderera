@@ -110,7 +110,8 @@ test('file waits count apart from io.video waits: once where they overlap or nes
     await sleep(40)
   })
   await timeRender(() => sleep(40))
-  assert.equal(renderTime().readMs, both.readMs)
+  // Only the asking itself, next to nothing of the 80 ms.
+  assert.ok(renderTime().readMs - both.readMs < 20, `${renderTime().readMs - both.readMs}`)
   const before = renderTime().renderMs
   await timeRender(async () => {
     setTimeout(() => come(), 40)
@@ -123,6 +124,52 @@ test('file waits count apart from io.video waits: once where they overlap or nes
   // A read outside render (open's) is not counted.
   await timeFile(() => sleep(20))
   assert.equal(renderTime().readMs, last.readMs)
+})
+
+test('drawing while a file or frame asked ahead is on its way is drawing, not waiting (#874)', async () => {
+  resetRenderTime()
+  await timeRender(async () => {})
+  const busy = (ms: number) => {
+    const until = performance.now() + ms
+    while (performance.now() < until);
+  }
+  for (const [wait, figure] of [
+    [timeFile, 'readMs'],
+    [timeVideo, 'videoMs'],
+  ] as const) {
+    const before = renderTime()
+    const waited = () => renderTime()[figure] - before[figure]
+    const drawn = () => renderTime().renderMs - before.renderMs - waited()
+    // Asked, then drawn on the CPU: it comes once the thread is free.
+    await timeRender(async () => {
+      const ahead = wait(() => sleep(1))
+      busy(100)
+      await ahead
+    })
+    assert.ok(drawn() >= 95, `${drawn()} drawn, ${waited()} waited`)
+    // Asked by the render before, and drawn before it is awaited.
+    let ahead: Promise<unknown> = Promise.resolve()
+    await timeRender(async () => {
+      ahead = wait(() => sleep(1))
+    })
+    await timeRender(async () => {
+      busy(100)
+      await ahead
+    })
+    assert.ok(drawn() >= 190, `${drawn()} drawn, ${waited()} waited`)
+    // What is left to wait for after the drawing still counts.
+    const left = waited()
+    await timeRender(async () => {
+      const slow = wait(() => sleep(120))
+      busy(20)
+      await slow
+    })
+    assert.ok(waited() - left > 50, `${waited() - left}`)
+  }
+  // A font is read and registered on the thread itself: that is the file's time.
+  const before = renderTime().readMs
+  await timeRender(() => timeFile(async () => busy(50)))
+  assert.ok(renderTime().readMs - before >= 45)
 })
 
 test('a frame counts its compositor, readback and hand-off apart from its render call, the first after a reset not at all', async () => {
