@@ -213,3 +213,27 @@ test('reexport audio gives the sound a render gives without edit lists and in a 
     assert.equal(probe(file), probe(rendered), `${name}: the same timing`)
   }
 })
+
+test('reexport audio takes an mkv render wrote, whose tags are in capitals (#873)', {
+  skip: !ffmpeg && 'no ffmpeg',
+}, () => {
+  const { root, src } = project('reexport-mkv')
+  writeFileSync(src, composition({ box: '#08f', gain: 1, caption: 'Hello' }))
+  ok(cli(root, 'job', '--name', 'a'))
+  const file = join(root, 'out', 'a.mkv')
+  ok(cli(root, 'render', '--job', 'a', '--out', file))
+  // The file a render made, then the one reexport made of it.
+  const again = join(root, 'out', 'again.mkv')
+  ok(cli(root, 'reexport', 'audio', '--job', 'a', '--onto', file, '--loudness=-20', '--out', again))
+  assert.equal(packets(again), packets(file), 'the same video packets')
+  ok(cli(root, 'reexport', 'audio', '--job', 'a', '--onto', again, '--out', file))
+  assert.equal(packets(again), packets(file))
+  // Its times are whole milliseconds, which the job's own mp4 would keep.
+  const mp4 = cli(root, 'reexport', 'audio', '--job', 'a', '--onto', file)
+  assert.equal(mp4.status, 2, mp4.stdout)
+  assert.match(
+    mp4.stderr,
+    /a\.mkv is an \.mkv, which holds .*: write --out .*a\.mkv, or render the job/,
+  )
+  assert.equal(existsSync(join(root, 'out', 'a.mp4')), false)
+})
