@@ -37,7 +37,8 @@ the whole film when the person asks for it, or for a review round.
 
 Say how long a full render will take. Run it in the background with `--progress`, read the first
 progress lines (`frame 120/600  23.4 fps  0:20 left`) and tell the person the time left. Don't
-wait in silence. When a render is slow, say why and what helps, in this order:
+wait in silence. One of more than about half an hour is safer as a plan, whose finished chunks
+survive a stop (`guides/speed.md`, "Expensive films"). When a render is slow, say why and what helps, in this order:
 
 - A software GPU (the `shaderera` skill, "A software GPU").
 - Footage or stills drawn through Canvas2D, which costs CPU work on every frame.

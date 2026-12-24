@@ -19,7 +19,7 @@ import {
 } from './ffmpeg.ts'
 import { openMix } from './mix.ts'
 import { fileTimecode, prerollOf } from './preroll.ts'
-import { extensionOf } from './render.ts'
+import { checkOut, extensionOf } from './render.ts'
 
 /**
  * `shaderera reexport audio --job <name> [--onto file] [--out file] [--no-audio] [--loudness=LUFS]`:
@@ -62,6 +62,8 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       `Job ${job.name} is a png handoff, whose delivery.json records its sound and captions: render it with render --job.`,
     )
   const video = videoOptionsOf(job.delivery)
+  // The captions' sidecars take only its name.
+  if (what === 'audio' && typeof v.out === 'string') checkOut(v.out, video, job.range === 'hdr10')
   // The job's own file, as render --job writes it.
   const own = join(root, 'out', `${job.name}${extensionOf(video.codec)}`)
   const out = typeof v.out === 'string' ? resolve(v.out) : own
@@ -94,6 +96,11 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   if (!was.video || !was.revision)
     throw new Error(
       `${onto} is not a file Shaderera rendered (no video, or no shaderera_revision tag).`,
+    )
+  // The copied packets keep those times in any container: an mp4 of them is not the one render gives.
+  if (was.container.startsWith('matroska') && containerOf(out, video.codec) !== 'matroska')
+    throw new Error(
+      `${onto} is an .mkv, which holds its frames' times in whole milliseconds, too coarse for ${out}: write --out ${base}.mkv, or render the job instead.`,
     )
   const of = jobOfFile(listJobs(root), job, onto, was.revision)
   const { project, child } = await openJob(root, job, childOptions(v))

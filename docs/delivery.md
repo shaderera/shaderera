@@ -360,6 +360,14 @@ it (Clearcast Library Technical Specification v1.6, 2024).
 
 ## Rendering a job on several machines
 
+A job rendered in chunks can use several machines. On one machine it is how a long render survives a
+stop: a plain `render` that is stopped, or whose machine restarts, keeps nothing, while the finished
+chunks of a plan stay, and `plan --status` lists the ones still to render. On one machine it takes
+longer than `render`, since each chunk opens the film again and the encode comes after them all;
+chunks of a few minutes of rendering each keep that share small. A film with `"sequential": true`
+first renders every frame before the chunk again, from frame 0, so the later chunks cost more and
+more: give it few chunks, or one `render`.
+
 ```sh
 npx shaderera plan --job spot --chunks 4          # out/spot.plan/plan.json
 npx shaderera render --job spot --chunk 0         # on any machine with the project at the job's revision
@@ -461,6 +469,7 @@ npx shaderera reexport captions --job spot-v2                     # out/spot-v2.
   gives (tested for an mp4, an mp4 without edit lists and ProRes 422 HQ). An HDR10 file keeps its
   colour tags, mastering display and MaxCLL/MaxFALL (boxes and SEI) as its encode declared them; a
   remux that lost or changed any is refused.
+  An `.mkv` holds its frames' times in whole milliseconds, so its video goes only into another `.mkv`.
 - **The picture check.** The file's job is found by its `shaderera_revision` tag among the
   project's jobs: one of that revision with the same host, variant, seed, window and picture
   delivery (format, quality, rates, edit list; stems are sound). None is refused, naming what

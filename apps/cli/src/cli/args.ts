@@ -1,7 +1,7 @@
 import { type ParseArgsOptionsConfig, parseArgs } from 'node:util'
 import type { Json, Manifest } from '@shaderera/core'
 import { withVariant } from '@shaderera/core/host'
-import { buildForNode } from '../node/build.ts'
+import { buildNode } from '../node/build.ts'
 import type { Child } from '../node/child.ts'
 import { hostOf } from '../node/host-of.ts'
 import { hostOpener, openHosts } from '../node/open-host.ts'
@@ -154,7 +154,7 @@ export const open = async (
     ...(flags.hdr10 === true ? { range: 'hdr10' as const } : {}),
     bakes,
     ...childOptions(flags),
-    build: async () => ({ project: variant, entryFile: await buildForNode(variant) }),
+    build: async () => ({ project: variant, ...(await buildNode(variant)) }),
   })
   const project = { ...found, manifest: size ? { ...manifest, ...size } : manifest }
   const [child, ...others] = await openHosts(more, 1 + extra(project.manifest))

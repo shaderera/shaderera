@@ -52,6 +52,7 @@ import {
   type RenderTime,
   renderTime,
   resetRenderTime,
+  timeFile,
   timeFrame,
   timeRender,
 } from './render-time.ts'
@@ -129,15 +130,16 @@ let runnerVariant: string | undefined
 let base = files
 const url = (path: string): string => `${base}${path.replace(/^\.?\//, '')}`
 
-const read = async (path: string) => {
-  try {
-    const response = await fetch(url(path))
-    if (!response.ok) throw new Error(String(response.status))
-    return new Uint8Array(await response.arrayBuffer())
-  } catch (error) {
-    throw new Error(`io.read(${path}): ${error instanceof Error ? error.message : error}`)
-  }
-}
+const read = (path: string) =>
+  timeFile(async () => {
+    try {
+      const response = await fetch(url(path))
+      if (!response.ok) throw new Error(String(response.status))
+      return new Uint8Array(await response.arrayBuffer())
+    } catch (error) {
+      throw new Error(`io.read(${path}): ${error instanceof Error ? error.message : error}`)
+    }
+  })
 
 /** The CLI's process, through the runner server (runner-plugin.ts, SERVICE_PATH). */
 const service = async (op: string, query: Record<string, string>, body?: Uint8Array) => {

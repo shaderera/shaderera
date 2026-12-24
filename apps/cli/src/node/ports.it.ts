@@ -144,7 +144,18 @@ export default async ({ io, gpu }) => {
   const derived = await io.cache('shout v1', ['assets/photo.jpg'], async () => { made++; return new Uint8Array([7, 8, 9]) })
   const canvas = io.canvas(8, 8)
   return {
-    render: async () => (canvas.getContext('2d').clearRect(0, 0, 8, 8), { color: canvas }),
+    render: async (t) => {
+      if (t > 0) {
+        await io.read('assets/clip.mp4')
+        await io.image('assets/photo.jpg', { maxSize: 2 })
+        await io.cache(crypto.randomUUID(), ['assets/photo.jpg'], async () => {
+          await new Promise((done) => setTimeout(done, 300))
+          return new Uint8Array(1)
+        })
+      }
+      canvas.getContext('2d').clearRect(0, 0, 8, 8)
+      return { color: canvas }
+    },
     inspect: async () => ({
       png: { bits: png.bits, w: png.width, first: Array.from(png.data.slice(0, 4)), hash: await hex(new Uint8Array(png.data.buffer)) },
       jpg: { w: jpg.width, hash: await hex(jpg.data) },
@@ -343,6 +354,16 @@ test('the browser host decodes, reads and converts on the GPU the same bytes as 
       { clips: true, rgba: true, canvas: true, gpu: false, stills: true, unsized: true },
       { clips: true, rgba: true, canvas: true, gpu: false, stills: true, unsized: true },
     ])
+    // Files waited on inside render are timed apart, in both hosts; io.cache's make is the film's
+    // own work (#874).
+    for (const c of children) {
+      const before = (await c.profile()).time
+      assert.equal(before.readMs, 0)
+      await c.render(0.5, 'final')
+      const { time } = await c.profile()
+      assert.ok(time.readMs > 0, JSON.stringify(time))
+      assert.ok(time.renderMs - before.renderMs - time.readMs > 250, JSON.stringify(time))
+    }
   } finally {
     await Promise.all(children.map((c) => c.close()))
   }
