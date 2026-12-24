@@ -65,6 +65,43 @@ test('save names the links it left out; job says the file it lacks is linked or 
   assert.doesNotMatch(gone.stderr, /is behind|is outside/)
 })
 
+test('job explains an entry behind a link, and names what a job that still builds leaves out (#871)', async () => {
+  const { base, root } = linkedFilm()
+  // The whole source is a link: the frozen copy has no entry.
+  const behind = join(base, 'behind')
+  mkdirSync(behind)
+  writeFileSync(join(behind, 'shaderera.json'), readFileSync(join(root, 'shaderera.json')))
+  symlinkSync(join(root, 'src'), join(behind, 'src'), 'junction')
+  const entry = await cli('job', '--root', behind)
+  assert.equal(entry.status, 2)
+  assert.match(entry.stderr, /\.\/src\/composition\.ts is behind the link src\. .*copy it into/)
+
+  // A glob through a link matches nothing in the frozen copy, and a linked package is drawn live:
+  // both build.
+  mkdirSync(join(base, 'kit'))
+  writeFileSync(join(base, 'kit', 'package.json'), '{"name":"kit","main":"./index.ts"}')
+  writeFileSync(join(base, 'kit', 'index.ts'), 'export const kit = 1\n')
+  mkdirSync(join(root, 'node_modules'))
+  symlinkSync(join(base, 'kit'), join(root, 'node_modules', 'kit'), 'junction')
+  writeFileSync(
+    join(root, 'src', 'composition.ts'),
+    `import { kit } from 'kit'
+export const used = [kit, import.meta.glob('./shared/*.ts', { eager: true })]
+export default () => ({ render: () => ({}) })
+`,
+  )
+  const job = await cli('job', '--name', 'g', '--root', root)
+  assert.equal(job.status, 0, job.stderr)
+  assert.match(job.stderr, /links left out of the revision: src\/shared \(/)
+  assert.match(
+    job.stderr,
+    /The film uses a module its revision does not hold: \.\.\/kit\/index\.ts\./,
+  )
+  assert.equal(JSON.parse(job.stdout).name, 'g')
+  const json = await cli('job', '--name', 'g', '--json', '--root', root)
+  assert.equal(linked(json.stdout).length, 1)
+})
+
 test('a bake input that holds a link is refused: when baked, and when a render checks its stamp (#871)', async () => {
   const { base, root } = linkedFilm()
   mkdirSync(join(root, 'tools'))
