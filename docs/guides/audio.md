@@ -4,8 +4,10 @@ For requests about music, sound design or silence. What sounds right is the film
 is what the engine does with sound.
 
 - `audio()` returns clips: `{ src, at, from?, to?, gain?, group? }`. A clip is a project file
-  placed at `at` seconds of the film; `group` names its stem (`render --stems`). `gain` is a number, or a function of the film's time in seconds: a
-  fade, a duck or any envelope is written as code (`docs/protocol.md`, audio). A src with no
+  placed at `at` seconds of the film; `group` names its stem (`render --stems`). `at`, `from` and
+  `to` are rounded to the nearest sample of the 48 kHz mix, so clips cut from one sound at a sample
+  join without a gap or an overlap. `gain` is a number, or a function of the film's time in
+  seconds: a fade, a duck or any envelope is written as code (`docs/protocol.md`, audio). A src with no
   audio stream (a video without sound) is silence, left out of the mix; a src that cannot be read
   fails the render, naming the clip.
 - `render` and `deliver` measure the mix's loudness (EBU R128: integrated LUFS, true peak, range)
@@ -20,6 +22,9 @@ is what the engine does with sound.
   renders a bed of a minute or more to an `.m4a` once, and the film refuses that file when the
   code, the seed or the duration that made it change. The instruments, the notes and the mix are
   the film's own code.
+- While the sound is being made, `npx shaderera render --audio-only --stems` writes the mix and one
+  WAV per `group` to `out/` with no frame drawn, and reports the loudness. `--from` and `--to` take
+  a part of the film.
 - Times taken from music come from measuring the exact file that plays: tempo, beats, onsets and
   band energy (the `audio-beat-clock` plugin measures and keys them). Listen to check the tempo: a measured
   BPM can be a ratio of the real one.

@@ -8,6 +8,8 @@ import {
   videoOptionsOf,
 } from '../project/jobs.ts'
 import { parse } from './args.ts'
+import { found } from './findings.ts'
+import { linkedWarning, noteLinks } from './linked.ts'
 import { checkVideoOptions } from './render.ts'
 
 /**
@@ -15,7 +17,8 @@ import { checkVideoOptions } from './render.ts'
  * [--from s] [--to s] [--host node|browser] [--format mp4|png|prores-hq|prores-4444] [--png]
  * [--master] [--bitrate 15M | --maxrate 10M] [--no-edit-list] [--stems] [--bits 16] [--hdr10] [--replace]`: freezes a render job in versions/jobs/ and
  * prints it. Without --revision the project is saved first, so the job renders exactly what is
- * there now. A --name that already holds different inputs is refused unless --replace is given.
+ * there now, and what the job leaves out is named on stderr: links, and modules drawn from
+ * elsewhere. A --name that already holds different inputs is refused unless --replace is given.
  * --hdr10: the job renders in an hdr10 range to an HDR10 mp4 (decision 0023); the film's
  * shaderera.json must have `hdr10`.
  */
@@ -52,6 +55,13 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     to: num(v.to),
     delivery,
     replace: v.replace === true,
+    onLeftOut: ({ links, unheld }) => {
+      noteLinks(links)
+      const linked = linkedWarning(root, unheld)
+      if (!linked) return
+      console.error(`! ${linked}`)
+      found({ code: 'linked-source', severity: 'warning', message: linked })
+    },
   })
   console.log(JSON.stringify(job, null, 2))
   console.error(

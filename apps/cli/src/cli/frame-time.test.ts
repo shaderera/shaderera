@@ -9,7 +9,7 @@ test('a render whose own drawing takes each frame while the encoder waits gets t
     frames: 100,
     wallMs: 4000,
     writeMs: 40,
-    hosts: [{ renders: 108, renderMs: 108 * 31, videoMs: 108 * 9, composeMs: 108 * 7 }],
+    hosts: [{ renders: 108, renderMs: 108 * 31, videoMs: 108 * 9, readMs: 0, composeMs: 108 * 7 }],
   })
   assert.deepEqual(t, {
     frames: 100,
@@ -17,15 +17,17 @@ test('a render whose own drawing takes each frame while the encoder waits gets t
     frameMs: 40,
     renderMs: 31,
     videoMs: 9,
+    readMs: 0,
     composeMs: 7,
     encoderMs: 0.4,
     encoderIdle: true,
     drawing: true,
     compositor: false,
+    files: false,
   })
   assert.equal(
     frameTimeLine(t),
-    'time: 40.0 ms a frame · on the host: drawing 22.0 ms, compositor and readback 7.0 ms, waiting on io.video 9.0 ms · encoder idle (it took each frame in 0.4 ms and waited for the next)',
+    'time: 40.0 ms a frame · on the host: drawing 22.0 ms, compositor and readback 7.0 ms, waiting on io.video 9.0 ms, waiting on files 0.0 ms · encoder idle (it took each frame in 0.4 ms and waited for the next)',
   )
   assert.match(
     frameTimeHint(t) ?? '',
@@ -40,20 +42,20 @@ test('a render whose compositor and readback take each frame names them, not the
     frames: 100,
     wallMs: 800,
     writeMs: 50,
-    hosts: [{ renders: 100, renderMs: 100, videoMs: 0, composeMs: 600 }],
+    hosts: [{ renders: 100, renderMs: 100, videoMs: 0, readMs: 0, composeMs: 600 }],
   })
   assert.equal(t.drawing, false)
   assert.equal(t.compositor, true)
   assert.equal(
     frameTimeLine(t),
-    'time: 8.0 ms a frame · on the host: drawing 1.0 ms, compositor and readback 6.0 ms, waiting on io.video 0.0 ms · encoder idle (it took each frame in 0.5 ms and waited for the next)',
+    'time: 8.0 ms a frame · on the host: drawing 1.0 ms, compositor and readback 6.0 ms, waiting on io.video 0.0 ms, waiting on files 0.0 ms · encoder idle (it took each frame in 0.5 ms and waited for the next)',
   )
   assert.match(frameTimeHint(t) ?? '', /compositor and readback take most of each frame/)
   assert.doesNotMatch(frameTimeHint(t) ?? '', /drawing/)
 })
 
 test('no hint when the encoder, io.video or other hosts set the pace', () => {
-  const hosts = [{ renders: 100, renderMs: 3100, videoMs: 900, composeMs: 300 }]
+  const hosts = [{ renders: 100, renderMs: 3100, videoMs: 900, readMs: 0, composeMs: 300 }]
   // Writes waited most of the time: the encoder is the slow part.
   const busy = frameTime({ frames: 100, wallMs: 4000, writeMs: 3000, hosts })
   assert.equal(busy.encoderIdle, false)
@@ -66,7 +68,7 @@ test('no hint when the encoder, io.video or other hosts set the pace', () => {
     frames: 100,
     wallMs: 4000,
     writeMs: 10,
-    hosts: [{ renders: 100, renderMs: 3100, videoMs: 2500, composeMs: 300 }],
+    hosts: [{ renders: 100, renderMs: 3100, videoMs: 2500, readMs: 0, composeMs: 300 }],
   })
   assert.equal(video.drawing, false)
   assert.equal(video.compositor, false)
@@ -77,8 +79,8 @@ test('no hint when the encoder, io.video or other hosts set the pace', () => {
     wallMs: 4000,
     writeMs: 10,
     hosts: [
-      { renders: 50, renderMs: 200, videoMs: 0, composeMs: 1800 },
-      { renders: 50, renderMs: 200, videoMs: 0, composeMs: 1800 },
+      { renders: 50, renderMs: 200, videoMs: 0, readMs: 0, composeMs: 1800 },
+      { renders: 50, renderMs: 200, videoMs: 0, readMs: 0, composeMs: 1800 },
     ],
   })
   assert.equal(two.renderMs, 4)
@@ -101,13 +103,13 @@ test('the hint names the fast way to draw footage when the film has clips or a c
     frames: 100,
     wallMs: 4000,
     writeMs: 40,
-    hosts: [{ renders: 100, renderMs: 3100, videoMs: 900, composeMs: 700 }],
+    hosts: [{ renders: 100, renderMs: 3100, videoMs: 900, readMs: 0, composeMs: 700 }],
   })
   const compositor = frameTime({
     frames: 100,
     wallMs: 800,
     writeMs: 50,
-    hosts: [{ renders: 100, renderMs: 100, videoMs: 0, composeMs: 600 }],
+    hosts: [{ renders: 100, renderMs: 100, videoMs: 0, readMs: 0, composeMs: 600 }],
   })
   const none = {
     clips: false,
@@ -164,7 +166,7 @@ test('the hint names the fast way to draw footage when the film has clips or a c
     frames: 100,
     wallMs: 4000,
     writeMs: 3000,
-    hosts: [{ renders: 100, renderMs: 3100, videoMs: 900, composeMs: 300 }],
+    hosts: [{ renders: 100, renderMs: 3100, videoMs: 900, readMs: 0, composeMs: 300 }],
   })
   assert.equal(frameTimeHint(busy, slow), null)
 })
@@ -180,6 +182,7 @@ test('with the encoder idle and no one part leading, footage drawn the slow way 
       renders: 150,
       renderMs: 150 * 81.7,
       videoMs: 150 * 45.4,
+      readMs: 0,
       composeMs: 150 * 29.3,
     })),
   })
@@ -292,7 +295,7 @@ test('the fix names stills drawn on a canvas layer, and maxSize when one was ask
     frames: 100,
     wallMs: 4000,
     writeMs: 40,
-    hosts: [{ renders: 100, renderMs: 3100, videoMs: 0, composeMs: 700 }],
+    hosts: [{ renders: 100, renderMs: 3100, videoMs: 0, readMs: 0, composeMs: 700 }],
   })
   assert.match(
     frameTimeHint(drawing, { ...none, stills: true, unsized: true, canvas: true }) ?? '',
@@ -306,4 +309,75 @@ test('the fix names stills drawn on a canvas layer, and maxSize when one was ask
     drawnOn([{ drawn: { ...none, stills: true } }, { drawn: { ...none, unsized: true } }]),
     { ...none, stills: true, unsized: true },
   )
+})
+
+test('hosts closed for memory count only while they worked, so the parts still add up and the hint stays (#868)', () => {
+  // Four hosts opened and three closed early on: 80 ms of drawing a frame, most of them on one host.
+  const host = (renders: number) => ({
+    renders,
+    renderMs: renders * 80,
+    videoMs: 0,
+    readMs: 0,
+    composeMs: renders * 2,
+  })
+  const render = { frames: 300, wallMs: 17700, writeMs: 90 }
+  const t = frameTime({ ...render, hosts: [host(210), host(50), host(30), host(10)], closed: true })
+  assert.ok(Math.abs(t.hosts - 300 / 210) < 1e-9)
+  const sum = (t.renderMs + t.composeMs) / t.hosts + t.encoderMs
+  assert.ok(Math.abs(sum - t.frameMs) < t.frameMs / 4, `${sum} of ${t.frameMs}`)
+  assert.equal(t.drawing, true)
+  assert.match(frameTimeLine(t), / · on each host, 1\.4 at work on average: drawing 80\.0 ms/)
+  // None closed: the hosts opened, though their shares differ by a frame.
+  const even = frameTime({ ...render, hosts: [host(76), host(75), host(75), host(74)] })
+  assert.equal(even.hosts, 4)
+  assert.match(frameTimeLine(even), / · on each of 4 hosts: /)
+})
+
+test('a film that waits on its files gets their hint, not the one for footage and stills (#874)', () => {
+  // The issue's film: a still opened as each shot starts, and next to nothing drawn.
+  const t = frameTime({
+    frames: 100,
+    wallMs: 1690,
+    writeMs: 40,
+    hosts: [{ renders: 100, renderMs: 1120, videoMs: 0, readMs: 1050, composeMs: 230 }],
+  })
+  assert.equal(t.readMs, 10.5)
+  assert.deepEqual([t.drawing, t.compositor, t.files], [false, false, true])
+  assert.match(
+    frameTimeLine(t),
+    /drawing 0\.7 ms, compositor and readback 2\.3 ms, waiting on io\.video 0\.0 ms, waiting on files 10\.5 ms ·/,
+  )
+  const stills = {
+    clips: false,
+    rgba: false,
+    canvas: true,
+    gpu: false,
+    stills: true,
+    unsized: true,
+  }
+  for (const drawn of [undefined, stills]) {
+    const hint = frameTimeHint(t, drawn, true) ?? ''
+    assert.match(
+      hint,
+      /^The film waits on its files .*\.shaderera\/cache.*faster disk.*maxSize.*ahead/,
+    )
+    assert.match(hint, /guides\/speed\.md, "Expensive films"/)
+    assert.doesNotMatch(hint, /drawn on the CPU|canvas/)
+  }
+  // The largest of the parts leads: the drawing here, though the files take their share.
+  const drawing = frameTime({
+    frames: 100,
+    wallMs: 4000,
+    writeMs: 40,
+    hosts: [{ renders: 100, renderMs: 3500, videoMs: 0, readMs: 1000, composeMs: 200 }],
+  })
+  assert.deepEqual([drawing.drawing, drawing.files], [true, false])
+  // Less the file waits, this drawing no longer leads.
+  const even = frameTime({
+    frames: 100,
+    wallMs: 4000,
+    writeMs: 40,
+    hosts: [{ renders: 100, renderMs: 3500, videoMs: 0, readMs: 1750, composeMs: 200 }],
+  })
+  assert.deepEqual([even.drawing, even.files], [false, false])
 })

@@ -180,6 +180,11 @@ export type Rendered = {
 
 export type Child = {
   /**
+   * The film's modules that a revision does not hold (unheldFiles, node/build.ts), as real paths;
+   * absent when nobody listed them (a saved revision in the browser host).
+   */
+  readonly unheld?: readonly string[]
+  /**
    * `rgba` (the default): straight RGBA. `yuv420p`: the frame matted over black as Y'CbCr 4:2:0
    * BT.709 limited range, made on the GPU, for an mp4 (only where `has.yuv`). `rgba64`: straight
    * RGBA at 16 bits a channel, little-endian, for a master (only where `has.deep`). An hdr10
@@ -202,7 +207,7 @@ export type Child = {
   /** How often render read the wall clock since the host opened (counted, never blocked). */
   clock(): Promise<ClockReads>
   /**
-   * Its render calls' time and their waits on io.video since the last reset (#454); `reset`
+   * Its render calls' time and their waits on io.video and files since the last reset (#454); `reset`
    * starts them again after this reply.
    */
   profile(reset?: boolean): Promise<HostProfile>
@@ -219,6 +224,8 @@ export type Child = {
    */
   elements(t: number): Promise<DomElement[]>
   close(): Promise<void>
+  /** Closed before the export's end, when memory ran low (host-memory.ts): sent no frame again. */
+  retired?: true
   /**
    * Which optional capabilities the source has. `sequential`: the source is stepped in order, and
    * a seek back restores a checkpoint (`checkpoint: true`) or replays from frame 0.
@@ -245,6 +252,8 @@ export const openChild = async (
   project: Project,
   o: {
     entryFile: string
+    /** The build's modules a revision does not hold, given back as the child's. */
+    unheld?: readonly string[]
     trusted?: boolean
     params?: { [key: string]: Json }
     seed?: number
@@ -431,6 +440,7 @@ export const openChild = async (
     throw error
   })
   return {
+    ...(o.unheld ? { unheld: o.unheld } : {}),
     has,
     render: (t, intent, format) => call({ type: 'render', t, intent, format }),
     inspect: (t) => call({ type: 'inspect', t }),

@@ -382,6 +382,9 @@ export const scanProject = (root: string, left?: Parameters<typeof scan>[1]): Fi
   return files
 }
 
+/** A revision as stored: whether it was there already, and the project's links it leaves out. */
+type Stored = Revision & { existing: boolean; links: string[] }
+
 /**
  * Stores the working tree as a revision, its objects and its JSON, and returns it, without a line
  * in the log: `versions`, `undo` and `restore` never see it, and `prune` removes it unless a
@@ -391,8 +394,9 @@ export const scanProject = (root: string, left?: Parameters<typeof scan>[1]): Fi
 export const store = (
   root: string,
   o: { by: By; label?: string; note?: string } = { by: 'person' },
-): Revision & { existing: boolean } => {
-  const files = scanProject(root)
+): Stored => {
+  const links: string[] = []
+  const files = scanProject(root, { links })
   const id = treeId(files)
   const objects = join(versionsOf(root), 'objects')
   mkdirSync(objects, { recursive: true })
@@ -423,7 +427,7 @@ export const store = (
   const file = join(versionsOf(root), 'revisions', `${id}.json`)
   const parent = head(root)
   const existing = existsSync(file)
-  if (existing) return { ...readRevision(root, id), existing }
+  if (existing) return { ...readRevision(root, id), existing, links }
   const revision: Revision = {
     id,
     parent: parent === id ? null : parent,
@@ -434,7 +438,7 @@ export const store = (
     files,
   }
   writeAtomic(file, `${JSON.stringify(revision, null, 1)}\n`)
-  return { ...revision, existing }
+  return { ...revision, existing, links }
 }
 
 /** A revision as MCP and `--json` give it: the count of its files, not each one's hash. */
@@ -451,7 +455,7 @@ export const briefRevision = <R extends { files: object }>({ files, ...r }: R) =
 export const save = (
   root: string,
   o: { by: By; label?: string; note?: string } = { by: 'person' },
-): Revision & { existing: boolean } => {
+): Stored => {
   const revision = store(root, o)
   if (head(root) !== revision.id || o.label)
     append(root, { action: 'save', id: revision.id, by: o.by, label: o.label })

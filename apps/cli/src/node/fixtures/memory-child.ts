@@ -170,7 +170,7 @@ export const memoryChild = (o: MemoryChildOptions): Child => {
     profile: call(
       () =>
         o.profile ?? {
-          time: { renders: 0, renderMs: 0, videoMs: 0, composeMs: 0 },
+          time: { renders: 0, renderMs: 0, videoMs: 0, readMs: 0, composeMs: 0 },
           footage: [...asked],
         },
     ),

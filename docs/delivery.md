@@ -469,6 +469,7 @@ npx shaderera reexport captions --job spot-v2                     # out/spot-v2.
   gives (tested for an mp4, an mp4 without edit lists and ProRes 422 HQ). An HDR10 file keeps its
   colour tags, mastering display and MaxCLL/MaxFALL (boxes and SEI) as its encode declared them; a
   remux that lost or changed any is refused.
+  An `.mkv` holds its frames' times in whole milliseconds, so its video goes only into another `.mkv`.
 - **The picture check.** The file's job is found by its `shaderera_revision` tag among the
   project's jobs: one of that revision with the same host, variant, seed, window and picture
   delivery (format, quality, rates, edit list; stems are sound). None is refused, naming what

@@ -19,7 +19,7 @@ import {
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve } from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import type { Json, Range } from '@shaderera/core'
@@ -27,7 +27,9 @@ import { alive } from '../deliver/claim.ts'
 import type { DomElement, TextRun } from '../review/measure.ts'
 import { unpackClips } from '../runner/audio.ts'
 import { type AdapterInfo, adapterLine, softwareAdapter } from './adapter.ts'
+import { unheldFiles } from './build.ts'
 import { CALL_TIMEOUT, type Child, callName, type Rendered, TIMEOUT } from './child.ts'
+import { outside } from './inside.ts'
 import type { Project } from './project.ts'
 import { FRAME_PATH, frameUploads, RUNNER_PATH } from './runner-plugin.ts'
 import { HOST, startRunner } from './runner-server.ts'
@@ -482,7 +484,18 @@ export const openBrowserChild = async (
         )
       }
     }
+    // The modules served so far, but Vite's own copies of the packages it optimised.
+    const served = [...(runner.environments.client?.moduleGraph.idToModuleMap.keys() ?? [])]
+    const optimised = resolve(runner.config.cacheDir)
     return {
+      ...(o.revision
+        ? {}
+        : {
+            unheld: unheldFiles(
+              project.root,
+              served.filter((id) => outside(optimised, id)),
+            ),
+          }),
       render: async (t, intent, format = 'rgba') => {
         // The worker POSTs the frame to the runner server, which hands it here (decision 0007):
         // one HTTP body, not base64 over the DevTools protocol.

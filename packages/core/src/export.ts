@@ -79,9 +79,11 @@ export const exportFrames = async (o: {
   /**
    * How many hosts `render` spreads frames over (1 by default): the frames go round them in the
    * order they are asked for, and the re-check is split between them, run at once, each host
-   * shuffling its share of frames another host rendered first.
+   * shuffling its share of frames another host rendered first. A function gives how many there are
+   * now, so an export can go on with fewer: it is asked before each frame and once for the
+   * re-check, and only that many, from host 0, are sent any more.
    */
-  hosts?: number
+  hosts?: number | (() => number)
   /**
    * The source reaches a frame only by stepping from an earlier one (a `sequential` manifest):
    * its re-check is 8 frames of the grid at most, spread evenly over the window, so its cost
@@ -99,10 +101,11 @@ export const exportFrames = async (o: {
   const times = frameTimes(o.fps, o.from, o.to)
   const checked = new Set(rechecked(times, o.fps, o.sequential))
   const first = new Map<number, Visit & { host: number }>()
-  const hosts = Math.max(1, Math.floor(o.hosts ?? 1))
+  const hosts = () =>
+    Math.max(1, Math.floor((typeof o.hosts === 'function' ? o.hosts() : o.hosts) ?? 1))
   // The host each re-checked frame went to first, and the last frame each host was asked for.
   const hostOf = new Map<number, number>()
-  const last: (number | null)[] = Array.from({ length: hosts }, () => null)
+  const last: (number | null)[] = []
   let next = 0
   const ahead = Math.max(1, Math.floor(o.ahead ?? 1))
   const skip = Math.max(0, Math.floor(o.skip ?? 0))
@@ -112,7 +115,7 @@ export const exportFrames = async (o: {
   const ask = (index: number) => {
     const t = times[index]
     if (t === undefined || asked.has(index) || !needed(index)) return
-    const host = next++ % hosts
+    const host = next++ % hosts()
     if (checked.has(t)) hostOf.set(index, host)
     last[host] = t
     const pixels = o.render(t, host)
@@ -146,7 +149,7 @@ export const exportFrames = async (o: {
       {
         render: o.render,
         inspect: o.inspect,
-        hosts,
+        hosts: hosts(),
         signal: o.signal,
         onVisit: o.onRecheck && ((done, total) => o.onRecheck?.(done - 1, total)),
       },
