@@ -72,7 +72,8 @@ const under = (input: string, path: string) =>
 /**
  * The inputs' files as a revision lists them (the same files left out: node_modules, out/,
  * versions/…), each with its hash, and one hash over their paths and hashes. `files` is a listing
- * already made (a revision's); without it the working tree is scanned.
+ * already made (a revision's); without it the working tree is scanned, and an input that holds a
+ * link, or is behind one, is refused: a change to a linked file would go unseen.
  */
 export const hashInputs = (
   root: string,
@@ -82,9 +83,15 @@ export const hashInputs = (
   const paths = inputPaths(inputs)
   const keep = (path: string, folder: boolean) =>
     paths.some((i) => under(i, path) || (folder && i.startsWith(`${path}/`)))
+  const links: string[] = []
   const listed = files
     ? Object.fromEntries(Object.entries(files).filter(([p]) => keep(p, false)))
-    : scan(root, undefined, keep)
+    : scan(root, { links }, keep)
+  const link = links.find((l) => paths.some((i) => under(i, l) || under(l, i)))
+  if (link)
+    throw new Error(
+      `A bake input holds a link, ${link}: links are never followed, so a change behind it would go unseen. Copy the files into the project, or give inputs without it.`,
+    )
   for (const i of paths)
     if (!Object.keys(listed).some((p) => under(i, p)))
       throw new Error(`A bake input is missing, or holds no file a revision keeps: ${i}.`)

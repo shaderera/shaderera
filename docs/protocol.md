@@ -360,7 +360,7 @@ render. The manifest declares how they are made, and from what:
 | Key | Meaning |
 |---|---|
 | `command` | what makes the frames, run by `shaderera bake` in the project folder with the person's rights (the same trust as an npm script); a render never runs it |
-| `inputs` | the project files and folders the frames derive from, as a revision lists them: a folder is every file under it except what a revision leaves out (`node_modules`, `out/`, `versions/`); `.` is the whole project |
+| `inputs` | the project files and folders the frames derive from, as a revision lists them: a folder is every file under it except what a revision leaves out (`node_modules`, `out/`, `versions/`); `.` is the whole project. An input that holds a link (a symlink or junction), or is behind one, is refused. A file outside the project cannot be an input, so a change to one the command reads goes unseen |
 | `dir` | where the command writes them: outside the project (relative to it, or an absolute path on another drive), or under `out/`. Anywhere else in the project, the frames would be saved into every revision |
 | `frames` | their names, one run of `#` for the frame number: `beauty.####.jpg` is `beauty.0000.jpg`, `beauty.0001.jpg`… from 0, without a gap |
 

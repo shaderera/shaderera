@@ -78,6 +78,7 @@ import {
 } from './ffmpeg.ts'
 import { EXIT, found } from './findings.ts'
 import { drawnOn, type FrameTime, frameTime, frameTimeHint, frameTimeLine } from './frame-time.ts'
+import { linkedWarning } from './linked.ts'
 import { mixWav, openMix } from './mix.ts'
 import { blackFrame, fileTimecode, prerollOf, prerollTimes, writePreroll } from './preroll.ts'
 import { stoppable, stopRenders } from './render-stop.ts'
@@ -996,6 +997,11 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     await Promise.all([opened.child, ...opened.extra].map((h) => h.close()))
     throw error
   })
+  const linked = linkedWarning(root, opened.child.unheld ?? [])
+  if (linked) {
+    console.warn(`! ${linked}`)
+    found({ code: 'linked-source', severity: 'warning', message: linked })
+  }
   // Ctrl-C stops a video render between frames, so it fails like any other: no .partial is left.
   const stop = new AbortController()
   // --retries: a host that fails a frame transiently is reopened and renders it again.

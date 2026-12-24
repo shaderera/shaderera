@@ -622,6 +622,14 @@ modification time or inode changed since the last one (`.shaderera/hashes.json`,
 does), and always a file modified within 2 s of when it was last hashed: on a project of several GB
 of footage it takes a moment, not the time to read all of it.
 
+A revision holds the project's own files only. A module the film imports through a link (a symlink
+or junction, a package linked into `node_modules` from a workspace), from outside the project
+(`../../shared/colour.ts`) or from `out/` is drawn but is not part of the revision: two films that
+differ only there carry the same id, and neither can be made again from it. `render` and `check`
+give a warning (finding `linked-source`) that names those modules, and still pass. Copy them into
+the project to keep them. Two cases are not named: a link that leads to another folder of the same
+project, and a job rendered in the browser host.
+
 | Flag | Default |
 |---|---|
 | `--from <s>`, `--to <s>` | 0, `duration`. A window outside the film, or `--to` before `--from`, is refused before anything renders |
@@ -809,12 +817,12 @@ starts with (`restore 8d61`); a prefix several start with is refused, naming the
 
 | Command | What it does |
 |---|---|
-| `save [--label text] [--note text]` | saves the project's files as a revision; the same files always get the same id, and saving them again says so (`same files as revision <id>; label added`). Links (symlinks, junctions) are never followed or stored, and files that hold secrets are never stored: `.env`, `.env.*`, `.envrc`, `.dev.vars`, `.dev.vars.*`, `.npmrc`, `.netrc`, `*.pem`, `*.key`, `*.p12` and `*.pfx`, and any `.mcp.json` other than a new project's, at any depth, each in any case (`.ENV`, `ID.PEM`). A `.mcp.json` is stored only when it parses and every server in it is exactly `npx -y shaderera mcp` (or `shaderera@<version>`), with no other fields but an empty `env` or `headers` |
+| `save [--label text] [--note text]` | saves the project's files as a revision; the same files always get the same id, and saving them again says so (`same files as revision <id>; label added`). Links (symlinks, junctions) are never followed or stored: `save` names the ones it left out on stderr (`links` with `--json`). Files that hold secrets are never stored: `.env`, `.env.*`, `.envrc`, `.dev.vars`, `.dev.vars.*`, `.npmrc`, `.netrc`, `*.pem`, `*.key`, `*.p12` and `*.pfx`, and any `.mcp.json` other than a new project's, at any depth, each in any case (`.ENV`, `ID.PEM`). A `.mcp.json` is stored only when it parses and every server in it is exactly `npx -y shaderera mcp` (or `shaderera@<version>`), with no other fields but an empty `env` or `headers` |
 | `versions [--json]` | the log of saves, restores and undos, newest last, and the jobs |
 | `undo` | returns to the previous revision; unsaved edits are saved first, so nothing is lost |
 | `restore <revision>` | makes the project that revision (the current state is saved first) |
 | `diff <a> [<b>] [--stat]` | files added, removed and changed from revision a to b (or the working tree), with a unified diff of text files |
-| `job [--variant v] [--params json] [--revision id] [--name n] [--label l] [--from s] [--to s] [--host h] [--format f] [--png] [--master] [--bitrate r \| --maxrate r] [--no-edit-list] [--stems] [--bits 16] [--hdr10] [--replace]` | freezes a render job (`job/3`) in `versions/jobs/<name>.json`: the revision (the project is saved first unless one is given), the host, the variant, the complete params (an unknown name is refused), the seed, the window, the delivery settings and the installed packages the source and its DOM import, by content, and the stamp of every bake it reads ([what a job pins](delivery.md#handoff)). Its `id` hashes all of that. The same inputs return the job already there; a `--name` that holds different inputs is refused unless `--replace`. `--hdr10`: the job renders in an `hdr10` range to an HDR10 mp4 (`range: "hdr10"`, `delivery.color: "hdr10-bt2020-pq"`), or an HDR10 ProRes mov with `--format prores-hq\|prores-4444`; a png or a bitrate is refused for it |
+| `job [--variant v] [--params json] [--revision id] [--name n] [--label l] [--from s] [--to s] [--host h] [--format f] [--png] [--master] [--bitrate r \| --maxrate r] [--no-edit-list] [--stems] [--bits 16] [--hdr10] [--replace]` | freezes a render job (`job/3`) in `versions/jobs/<name>.json`: the revision (the project is saved first unless one is given), the host, the variant, the complete params (an unknown name is refused), the seed, the window, the delivery settings and the installed packages the source and its DOM import, by content, and the stamp of every bake it reads ([what a job pins](delivery.md#handoff)). Its `id` hashes all of that. The same inputs return the job already there; a `--name` that holds different inputs is refused unless `--replace`. A file the film uses through a link or from outside the project is not in the revision. When the entry or an import cannot be found without it, the job is refused, saying so. An `import.meta.glob` only matches fewer files, so a `job` that saves the project names the links left out on stderr, as `save` does. A package linked into `node_modules` is drawn as it is when the job renders: `job` names its modules in the same warning as `render` (finding `linked-source`). `--hdr10`: the job renders in an `hdr10` range to an HDR10 mp4 (`range: "hdr10"`, `delivery.color: "hdr10-bt2020-pq"`), or an HDR10 ProRes mov with `--format prores-hq\|prores-4444`; a png or a bitrate is refused for it |
 | `prune [--dry-run] [--keep n]` | removes the revisions nobody names and the objects only they held ([pruning](#pruning)) |
 | `render --job <name>` | renders exactly that job in its host, from the revision's frozen copy, whatever the project became; refuses another `--host`, a package the job executes that changed, or another Shaderera version |
 
@@ -1115,8 +1123,10 @@ beauty: 360 frames, 412.6 MB in D:\beauty, 1843.2 s; stamped
 ```
 
 A command that fails, writes no frames, or leaves a gap in their numbers stamps nothing, and an
-input that changed while it ran is refused. `check`, `inspect`, `still`, `render` and `review`
-refuse a bake that is not made or stale, before anything renders:
+input that changed while it ran is refused. So is an input that holds a link (a symlink or
+junction) or is behind one: links are never followed, so a change to a linked file would go unseen.
+`check`, `inspect`, `still`, `render` and `review` refuse the same link, and a bake that is not made
+or stale, before anything renders:
 
 ```
 shaderera: Bake beauty is stale: scene/sofa.json changed since it was made. Run shaderera bake beauty.
@@ -1501,9 +1511,9 @@ unchanged. `studio --json` prints one JSON line per event instead ([studio.md](s
 ```
 
 - `findings`: `code` (a review check's id, `determinism`, `history`, `clock`, `keyframes`,
-  `footage-space`, `footage-bits`, `footage-draw`, `shader`, `build`, `type`, `gpu`, `usage`,
-  `environment`, `doctor:<item>`, `error`), `severity` (`error` fails; `warning` and `info` never do),
-  `message`, and when known `t`, `file` and `line` (a shader, a build error, a type error, a
+  `footage-space`, `footage-bits`, `footage-draw`, `linked-source`, `shader`, `build`, `type`,
+  `gpu`, `usage`, `environment`, `doctor:<item>`, `error`), `severity` (`error` fails; `warning` and
+  `info` never do), `message`, and when known `t`, `file` and `line` (a shader, a build error, a type error, a
   throw in the film's code), `bbox` (frame
   pixels: the text run or the overlap), `output` (a batch's job), `measured`.
 - `result`: the command's own JSON (`inspect`, `check`, `still`, `render`, `review`, `save`,
@@ -1512,7 +1522,7 @@ unchanged. `studio --json` prints one JSON line per event instead ([studio.md](s
   `restore` give the object their [MCP tool](mcp.md) returns: `render` its `out`, `frames`,
   `seconds`, `encoder`, `probe` and the rest, with its `revision` and `host` (a chunk, a png job and
   `--reuse` still print lines, in `log`; `--audio-only` gives `out`, `seconds`, `loudness`, `gainDb`,
-  `stems` and, for a job, `revision`); `save`, `undo` and `restore` the revision (`id`,
-  `label`, `files` as a count); `job` the job; `diff` `added`, `removed`, `changed` and `patch`;
-  `check` its report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
+  `stems` and, for a job, `revision`); `save`, `undo` and `restore` the revision (`id`, `label`,
+  `files` as a count; `save` also the `links` it left out); `job` the job; `diff` `added`, `removed`,
+  `changed` and `patch`; `check` its report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
   value there.
