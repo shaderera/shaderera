@@ -253,7 +253,8 @@ const graph = (clips: readonly Clip[], from: number, first: number): string => {
     const start = sample(c.from ?? 0) + Math.max(0, -delay)
     const end = c.to === undefined ? '' : `:end_pts=${sample(c.to)}`
     // aresample's timestamps count samples at RATE, which start_pts and end_pts are in.
-    const placed = `[${i + first}:a]aresample=${RATE},atrim=start_pts=${start}${end},asetpts=PTS-STARTPTS,adelay=${Math.max(0, delay)}S:all=1`
+    // In float: a 16-bit source resampled in 16 bits would lose the peaks between its samples.
+    const placed = `[${i + first}:a]aresample=${RATE},aformat=sample_fmts=fltp,atrim=start_pts=${start}${end},asetpts=PTS-STARTPTS,adelay=${Math.max(0, delay)}S:all=1`
     if (!c.gainFile) return `${placed},volume=${typeof c.gain === 'number' ? c.gain : 1}[a${i}]`
     // Both on the window's timeline from 0, multiplied sample by sample.
     const stereo = `aformat=sample_fmts=flt:sample_rates=${RATE}:channel_layouts=stereo`

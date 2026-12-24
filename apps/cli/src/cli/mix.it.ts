@@ -225,6 +225,20 @@ test('a clip at another rate lands on the right sample, and its cuts join (#870)
   }
 })
 
+test('a loud 16-bit clip at another rate keeps its peaks under a gain curve (#870)', {
+  skip,
+}, () => {
+  // Every sample is at full scale, and the peaks between them are 3 dB higher.
+  const wave = `${Math.SQRT2}*sin(PI*(n/2+1/4))`
+  const src = lavfi('loud-44100.wav', `aevalsrc=${wave}|${wave}:s=44100:d=1`, '-c:a', 'pcm_s16le')
+  const clips = sampleClips([{ src, at: 0, gain: () => 0.3 }], 1)
+  mixWav(root, clips, { from: 0, to: 1 }, { out: out('loud-curve.wav') })
+  const peak = left(out('loud-curve.wav'))
+    .slice(100, 47900)
+    .reduce((m, v) => Math.max(m, Math.abs(v)), 0)
+  assert.ok(Math.abs(peak - 0.3 * Math.SQRT2) < 1e-3, `peak ${peak}`)
+})
+
 test('a pcm clip (sound made in code) is mixed like the same samples in a WAV file', {
   skip,
 }, () => {
