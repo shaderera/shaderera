@@ -601,8 +601,8 @@ removed, out of memory) or a host process that crashed in native code, at a fram
 hosts open, names the `--workers` used and says to render with fewer: each host holds its own GPU
 memory. This holds for `render`, `render --chunk` and `deliver`.
 
-**`render --stop`**, run in the project (or with `--root`), stops every video render and
-`render --chunk` running there, as Ctrl-C does: each closes its hosts, leaves no `.partial`, and
+**`render --stop`**, run in the project (or with `--root`), stops every video render,
+`render --audio-only` and `render --chunk` running there, as Ctrl-C does: each closes its hosts, leaves no `.partial`, and
 fails with `Stopped by render --stop`. It waits for them to end and exits 0, or 1 when one is
 still ending after a minute; with none running it exits 0 and says so. A render that runs keeps
 `.shaderera/render/<pid>.json` (its pid, a port on 127.0.0.1 and a stop token, readable by the
@@ -634,10 +634,18 @@ modification time or inode changed since the last one (`.shaderera/hashes.json`,
 does), and always a file modified within 2 s of when it was last hashed: on a project of several GB
 of footage it takes a moment, not the time to read all of it.
 
+A revision holds the project's own files only. A module the film imports through a link (a symlink
+or junction, a package linked into `node_modules` from a workspace), from outside the project
+(`../../shared/colour.ts`) or from `out/` is drawn but is not part of the revision: two films that
+differ only there carry the same id, and neither can be made again from it. `render` and `check`
+give a warning (finding `linked-source`) that names those modules, and still pass. Copy them into
+the project to keep them. Two cases are not named: a link that leads to another folder of the same
+project, and a job rendered in the browser host.
+
 | Flag | Default |
 |---|---|
 | `--from <s>`, `--to <s>` | 0, `duration`. A window outside the film, or `--to` before `--from`, is refused before anything renders |
-| `--out <file>` | `<root>/out/<root folder name>.mp4` (`.mov` for ProRes); a window that is not the whole film adds its seconds, `out/<name>-4.0-6.5.mp4` for `--from 4 --to 6.5`, so it never replaces the full film; a given path is relative to the working directory, and inside the project it must be under `out/` (anything else in the project is saved into each revision) |
+| `--out <file>` | `<root>/out/<root folder name>.mp4` (`.mov` for ProRes); a window that is not the whole film adds its seconds, `out/<name>-4.0-6.5.mp4` for `--from 4 --to 6.5`, so it never replaces the full film; a given path is relative to the working directory, and inside the project it must be under `out/` (anything else in the project is saved into each revision). It ends in `.mp4`, `.m4v`, `.mov` or `.mkv` for H.264 (no `.mkv` with `--hdr10` or `--no-edit-list`), in `.mov` or `.mkv` for ProRes; any other name is refused before anything renders, and so it is in `assemble` and `reexport audio`. A png job's is its folder |
 | `--format <f>` | `mp4` (H.264); `prores-hq` or `prores-4444` ([ProRes](delivery.md#prores)). A png handoff is a job's: `shaderera job --png` |
 | `--master` | off: review quality (crf 16, preset veryfast). On: crf 10, preset veryfast ([quality](delivery.md#quality-and-encoders)) |
 | `--crf <n>` | the quality's. A whole number 0–51, lower is better; anything else is refused before anything renders |
@@ -645,6 +653,7 @@ of footage it takes a moment, not the time to read all of it.
 | `--no-edit-list` | off. An mp4 without edit lists ([edit lists](delivery.md#edit-lists)) |
 | `--stems` | off. One WAV per clip `group` beside the file ([stems](delivery.md#stems-and-captions)) |
 | `--no-audio` | off. No audio stream (a png job: no `audio.wav`) |
+| `--audio-only` | off. The mix alone, to `out/<name>.wav`, with no frame drawn ([below](#the-sound-alone)) |
 | `--loudness=<LUFS>` | none. Move the mix to a target by one constant gain ([loudness](delivery.md#loudness)). Write it with `=`, since the value starts with a dash |
 | `--encoder <name>` | `x264`, `nvenc`, `qsv`, `amf` or `videotoolbox`. A review: the first GPU encoder of those that takes the frame size with this ffmpeg on this machine (with `--bitrate` or `--maxrate`, `nvenc` only), else `x264`; a master: `x264` ([encoders](delivery.md#quality-and-encoders)). `--crf n` gives a GPU encoder cq n + 1 (NVENC: constant QP n + 1). With `--hdr10`: `x265`, `nvenc` or `videotoolbox` (HEVC), `x265` for a master |
 | `--draft [height]` | off. 360 px high (or the height given, never above the film's) at the film's full fps, to `out/<name>-draft.mp4` ([below](#a-draft)); refused with a job |
@@ -779,6 +788,30 @@ Measured on one machine (16 cores, RTX 5070 Ti, other work running on it at the 
 its build and open the same); a Canvas2D film over a 1080p `testsrc2` clip in 9.0 s, 5.1 s as a
 draft (10.1 s and 6.1 s), where decoding the clip at full size is most of what is left.
 
+### The sound alone
+
+While the music, the voice and their levels are being set, the picture is not needed.
+`render --audio-only` opens the film, calls its `audio()` and writes the mix as a 48 kHz 24-bit
+WAV, the file a png job's `audio.wav` is. It draws no frame, opens one host and saves no revision.
+
+```
+$ shaderera render --audio-only --stems --from 60 --to 90 --loudness=-14 --out out/mix.wav
+/path/to/project/out/mix.wav
+the sound alone in 1.7 s, no frames rendered
+/path/to/project/out/mix.stems/dialogue.wav
+/path/to/project/out/mix.stems/music.wav
+audio: -14.0 LUFS, true peak -11.9 dBTP, range 0.2 LU (gain 27.50 dB for -14 LUFS)
+```
+
+- `--stems` writes the stems into `<out without its extension>.stems/`: the same bytes as
+  `render --stems` gives for the same window, the preroll included.
+- It works with `--from`, `--to`, `--variant`, `--param`, `--loudness` and `--json`. With `--job` it
+  is the job's frozen film, window and stems, to `out/<job>.wav`; a png job too.
+- `--out` ends in `.wav`. `--no-audio`, and the flags of the picture (`--format`, `--crf`,
+  `--draft`, `--hdr10`, `--workers` and the like) or of a plan's chunks are refused.
+- A window with no sound in it fails, and a run that fails or is stopped leaves the previous WAV
+  and stems as they were.
+
 ### A software GPU
 
 Without a GPU its WebGPU can reach (a container or a cloud machine the driver is not passed to, a
@@ -806,12 +839,12 @@ starts with (`restore 8d61`); a prefix several start with is refused, naming the
 
 | Command | What it does |
 |---|---|
-| `save [--label text] [--note text]` | saves the project's files as a revision; the same files always get the same id, and saving them again says so (`same files as revision <id>; label added`). Links (symlinks, junctions) are never followed or stored, and files that hold secrets are never stored: `.env`, `.env.*`, `.envrc`, `.dev.vars`, `.dev.vars.*`, `.npmrc`, `.netrc`, `*.pem`, `*.key`, `*.p12` and `*.pfx`, and any `.mcp.json` other than a new project's, at any depth, each in any case (`.ENV`, `ID.PEM`). A `.mcp.json` is stored only when it parses and every server in it is exactly `npx -y shaderera mcp` (or `shaderera@<version>`), with no other fields but an empty `env` or `headers` |
+| `save [--label text] [--note text]` | saves the project's files as a revision; the same files always get the same id, and saving them again says so (`same files as revision <id>; label added`). Links (symlinks, junctions) are never followed or stored: `save` names the ones it left out on stderr (`links` with `--json`). Files that hold secrets are never stored: `.env`, `.env.*`, `.envrc`, `.dev.vars`, `.dev.vars.*`, `.npmrc`, `.netrc`, `*.pem`, `*.key`, `*.p12` and `*.pfx`, and any `.mcp.json` other than a new project's, at any depth, each in any case (`.ENV`, `ID.PEM`). A `.mcp.json` is stored only when it parses and every server in it is exactly `npx -y shaderera mcp` (or `shaderera@<version>`), with no other fields but an empty `env` or `headers` |
 | `versions [--json]` | the log of saves, restores and undos, newest last, and the jobs |
 | `undo` | returns to the previous revision; unsaved edits are saved first, so nothing is lost |
 | `restore <revision>` | makes the project that revision (the current state is saved first) |
 | `diff <a> [<b>] [--stat]` | files added, removed and changed from revision a to b (or the working tree), with a unified diff of text files |
-| `job [--variant v] [--params json] [--revision id] [--name n] [--label l] [--from s] [--to s] [--host h] [--format f] [--png] [--master] [--bitrate r \| --maxrate r] [--no-edit-list] [--stems] [--bits 16] [--hdr10] [--replace]` | freezes a render job (`job/3`) in `versions/jobs/<name>.json`: the revision (the project is saved first unless one is given), the host, the variant, the complete params (an unknown name is refused), the seed, the window, the delivery settings and the installed packages the source and its DOM import, by content, and the stamp of every bake it reads ([what a job pins](delivery.md#handoff)). Its `id` hashes all of that. The same inputs return the job already there; a `--name` that holds different inputs is refused unless `--replace`. `--hdr10`: the job renders in an `hdr10` range to an HDR10 mp4 (`range: "hdr10"`, `delivery.color: "hdr10-bt2020-pq"`), or an HDR10 ProRes mov with `--format prores-hq\|prores-4444`; a png or a bitrate is refused for it |
+| `job [--variant v] [--params json] [--revision id] [--name n] [--label l] [--from s] [--to s] [--host h] [--format f] [--png] [--master] [--bitrate r \| --maxrate r] [--no-edit-list] [--stems] [--bits 16] [--hdr10] [--replace]` | freezes a render job (`job/3`) in `versions/jobs/<name>.json`: the revision (the project is saved first unless one is given), the host, the variant, the complete params (an unknown name is refused), the seed, the window, the delivery settings and the installed packages the source and its DOM import, by content, and the stamp of every bake it reads ([what a job pins](delivery.md#handoff)). Its `id` hashes all of that. The same inputs return the job already there; a `--name` that holds different inputs is refused unless `--replace`. A file the film uses through a link or from outside the project is not in the revision. When the entry or an import cannot be found without it, the job is refused, saying so. An `import.meta.glob` only matches fewer files, so a `job` that saves the project names the links left out on stderr, as `save` does. A package linked into `node_modules` is drawn as it is when the job renders: `job` names its modules in the same warning as `render` (finding `linked-source`). `--hdr10`: the job renders in an `hdr10` range to an HDR10 mp4 (`range: "hdr10"`, `delivery.color: "hdr10-bt2020-pq"`), or an HDR10 ProRes mov with `--format prores-hq\|prores-4444`; a png or a bitrate is refused for it |
 | `prune [--dry-run] [--keep n]` | removes the revisions nobody names and the objects only they held ([pruning](#pruning)) |
 | `render --job <name>` | renders exactly that job in its host, from the revision's frozen copy, whatever the project became; refuses another `--host`, a package the job executes that changed, or another Shaderera version |
 
@@ -1112,8 +1145,10 @@ beauty: 360 frames, 412.6 MB in D:\beauty, 1843.2 s; stamped
 ```
 
 A command that fails, writes no frames, or leaves a gap in their numbers stamps nothing, and an
-input that changed while it ran is refused. `check`, `inspect`, `still`, `render` and `review`
-refuse a bake that is not made or stale, before anything renders:
+input that changed while it ran is refused. So is an input that holds a link (a symlink or
+junction) or is behind one: links are never followed, so a change to a linked file would go unseen.
+`check`, `inspect`, `still`, `render` and `review` refuse the same link, and a bake that is not made
+or stale, before anything renders:
 
 ```
 shaderera: Bake beauty is stale: scene/sofa.json changed since it was made. Run shaderera bake beauty.
@@ -1498,9 +1533,9 @@ unchanged. `studio --json` prints one JSON line per event instead ([studio.md](s
 ```
 
 - `findings`: `code` (a review check's id, `determinism`, `history`, `clock`, `keyframes`,
-  `footage-space`, `footage-bits`, `footage-draw`, `shader`, `build`, `type`, `gpu`, `usage`,
-  `environment`, `doctor:<item>`, `error`), `severity` (`error` fails; `warning` and `info` never do),
-  `message`, and when known `t`, `file` and `line` (a shader, a build error, a type error, a
+  `footage-space`, `footage-bits`, `footage-draw`, `linked-source`, `shader`, `build`, `type`,
+  `gpu`, `usage`, `environment`, `doctor:<item>`, `error`), `severity` (`error` fails; `warning` and
+  `info` never do), `message`, and when known `t`, `file` and `line` (a shader, a build error, a type error, a
   throw in the film's code), `bbox` (frame
   pixels: the text run or the overlap), `output` (a batch's job), `measured`.
 - `result`: the command's own JSON (`inspect`, `check`, `still`, `render`, `review`, `save`,
@@ -1508,7 +1543,9 @@ unchanged. `studio --json` prints one JSON line per event instead ([studio.md](s
   the lines any other command printed. `render`, `save`, `job`, `diff`, `check`, `undo` and
   `restore` give the object their [MCP tool](mcp.md) returns: `render` its `out`, `frames`,
   `seconds`, `encoder`, `probe`, `peakMemory` (the most a Node host held, in bytes) and the rest,
-  with its `revision` and `host` (a chunk, a png job and `--reuse` still print lines, in `log`); `save`, `undo` and `restore` the revision (`id`,
-  `label`, `files` as a count); `job` the job; `diff` `added`, `removed`, `changed` and `patch`;
-  `check` its report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
+  with its `revision` and `host` (a chunk, a png job and `--reuse` still print lines, in `log`;
+  `--audio-only` gives `out`, `seconds`, `loudness`, `gainDb`, `stems` and, for a job, `revision`);
+  `save`, `undo` and `restore` the revision (`id`, `label`, `files` as a count; `save` also the
+  `links` it left out); `job` the job; `diff` `added`, `removed`, `changed` and `patch`; `check` its
+  report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
   value there.

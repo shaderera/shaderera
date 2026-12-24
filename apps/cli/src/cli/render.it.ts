@@ -1,15 +1,20 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import {
+  closeSync,
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
+import { createServer } from 'node:http'
+import type { AddressInfo } from 'node:net'
 import { availableParallelism } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
@@ -22,6 +27,7 @@ import { boxFrame, memoryChild, memoryProject } from '../node/fixtures/memory-ch
 import { canEncode, encodersFile, probe } from './ffmpeg.ts'
 import type { FrameTime } from './frame-time.ts'
 import { exportVideo } from './render.ts'
+import { stopRenders } from './render-stop.ts'
 
 /** A fixture in its own temp folder: test files run in parallel, and each build empties `.shaderera/`. */
 const copy = (dir: string) => {
@@ -501,6 +507,334 @@ test('after prune --keep 0, render --job and restore still work, and diff says t
   assert.equal(probe(join(root, 'out', 'final.mp4')).revision, a)
   assert.equal((await cli('restore', a)).status, 0)
   assert.equal(readFileSync(join(root, 'asset.bin'), 'utf8'), 'A only')
+})
+
+test("--out of another format's name is refused before the source opens or a folder is made (#873)", {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = copy('./fixtures/mcp/')
+  const cli = (...args: string[]) => run(...args, '--root', root)
+  const out = (name: string) => join(root, 'out', 'new', name)
+  for (const [name, format] of [['e.wav'], ['e.webm'], ['e'], ['e.mp4', 'prores-hq']] as const) {
+    const r = await cli('render', '--out', out(name), ...(format ? ['--format', format] : []))
+    assert.equal(r.status, 2, r.stdout)
+    assert.match(
+      r.stderr,
+      /--out .*: an? (H\.264|ProRes) film is a .* file\. Write --out .*e\.(mp4|mov)[.,]/m,
+    )
+  }
+  // Nothing was made: no out/, no revision, no build of the source.
+  assert.deepEqual(
+    ['out', 'versions', '.shaderera/node'].filter((d) => existsSync(join(root, d))),
+    [],
+  )
+
+  // A job's file, a plan's and a remux follow the job's format; a png job's --out is a folder.
+  for (const [name, ...flags] of [['v'], ['pro', '--format', 'prores-hq'], ['frames', '--png']])
+    assert.equal((await cli('job', '--name', name as string, '--to', '0.2', ...flags)).status, 0)
+  assert.equal((await cli('plan', '--job', 'v', '--chunks', '1')).status, 0)
+  assert.equal((await cli('render', '--job', 'v', '--chunk', '0')).status, 0)
+  assert.equal((await cli('render', '--job', 'v')).status, 0)
+  const plan = join(root, 'out', 'v.plan')
+  for (const args of [
+    ['render', '--job', 'v', '--out', out('e.wav')],
+    ['render', '--job', 'pro', '--out', out('e.mp4')],
+    ['assemble', '--plan', plan, '--out', out('e.wav')],
+    ['reexport', 'audio', '--job', 'v', '--out', out('e.wav')],
+  ]) {
+    const r = await cli(...args)
+    assert.equal(r.status, 2, r.stdout)
+    assert.match(r.stderr, /film is a .* file\. Write --out /, args.join(' '))
+  }
+  assert.equal(existsSync(join(root, 'out', 'new')), false)
+  const png = await cli('render', '--job', 'frames', '--out', out('frames'))
+  assert.equal(png.status, 0, png.stderr)
+  assert.ok(existsSync(join(out('frames'), 'delivery.json')))
+  const other = await cli('assemble', '--plan', plan, '--out', out('E.M4V'))
+  assert.equal(other.status, 0, other.stderr)
+  assert.equal(probe(out('E.M4V')).video?.codec, 'h264')
+})
+
+/**
+ * A film of two stems over a preroll, one gain a curve, that says on stderr when it opens and when
+ * a frame is drawn. `audio` replaces its audio().
+ */
+const soundFilm = (audio?: string) => {
+  const root = tempDir('sound')
+  mkdirSync(join(root, 'src'))
+  writeFileSync(
+    join(root, 'shaderera.json'),
+    JSON.stringify({
+      entry: './src/composition.ts',
+      fps: 30000 / 1001,
+      duration: 4.004,
+      width: 64,
+      height: 36,
+      preroll: { seconds: 0.5 },
+      variants: { short: { duration: 2.002 } },
+      params: { properties: { level: { type: 'number', default: 0.2 } } },
+    }),
+  )
+  writeFileSync(
+    join(root, 'src', 'composition.ts'),
+    `export default ({ io, params }) => {
+  console.error('opened')
+  const canvas = io.canvas(64, 36)
+  const tone = (hz) => ({ sampleRate: 48000, channels: [
+    new Float32Array(144000).map((_, i) => params.level * Math.sin((i * hz * 2 * Math.PI) / 48000)),
+  ] })
+  return {
+    render: () => {
+      console.error('a frame was drawn')
+      return { color: canvas }
+    },
+    ${
+      audio ??
+      `audio: async () => [
+      { pcm: tone(440), at: 0.0301, group: 'voice' },
+      { pcm: tone(110), at: 0.2, group: 'music', gain: (t) => Math.min(1, t / 3) },
+    ],`
+    }
+  }
+}
+`,
+  )
+  return root
+}
+
+test('render --audio-only: the mix and the stems render --stems writes, with no frame drawn or revision saved (#875)', {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = soundFilm()
+  const cli = (...args: string[]) => run(...args, '--root', root)
+  const read = (...path: string[]) => readFileSync(join(root, 'out', ...path))
+  const main = fileURLToPath(new URL('./main.ts', import.meta.url))
+  // In its own process, so what the host prints is seen: one open, no frame.
+  const alone = (...args: string[]) => {
+    const r = spawnSync(
+      process.execPath,
+      [main, 'render', '--audio-only', ...args, '--root', root],
+      {
+        encoding: 'utf8',
+      },
+    )
+    assert.equal(r.status, 0, r.stderr)
+    assert.equal(r.stderr.match(/opened/g)?.length, 1, r.stderr)
+    assert.doesNotMatch(r.stderr, /a frame was drawn/)
+    return r.stdout
+  }
+  for (const [name, ...flags] of [
+    ['whole'],
+    ['cut', '--from', '1.05', '--to', '2.3'],
+    ['level', '--from', '1.05', '--to', '2.3', '--loudness=-20'],
+  ] as string[][]) {
+    const wav = alone('--stems', '--out', join(root, 'out', `${name}-a.wav`), ...flags)
+    assert.match(wav, /the sound alone in [\d.]+ s, no frames rendered/)
+    assert.match(wav, /^audio: -[\d.]+ LUFS/m)
+    if (name === 'whole') assert.equal(existsSync(join(root, 'versions')), false)
+    const film = await cli(
+      'render',
+      '--stems',
+      '--out',
+      join(root, 'out', `${name}-v.mp4`),
+      ...flags,
+    )
+    assert.equal(film.status, 0, film.stderr)
+    for (const stem of ['voice.wav', 'music.wav'])
+      assert.deepEqual(
+        read(`${name}-a.stems`, stem),
+        read(`${name}-v.stems`, stem),
+        `${name} ${stem}`,
+      )
+    assert.deepEqual(readdirSync(join(root, 'out', `${name}-a.stems`)).sort(), [
+      'music.wav',
+      'voice.wav',
+    ])
+  }
+
+  // A job: its frozen film, stems and window; a png job's audio.wav is the same file.
+  const job = ['--from', '1.05', '--to', '2.3', '--param', 'level=0.1', '--stems']
+  const params = ['--params', '{"level":0.1}']
+  assert.equal(
+    (await cli('job', '--name', 'j', '--png', ...job.slice(0, 4), '--stems', ...params)).status,
+    0,
+  )
+  const revisions = readdirSync(join(root, 'versions', 'revisions'))
+  const entry = join(root, 'src', 'composition.ts')
+  const source = readFileSync(entry, 'utf8')
+  writeFileSync(entry, source.replace('440', '330'))
+  const json = JSON.parse(alone('--job', 'j', '--json')).result
+  assert.deepEqual(readdirSync(join(root, 'versions', 'revisions')), revisions)
+  assert.equal(json.out, join(root, 'out', 'j.wav'))
+  assert.equal(json.stems.length, 2)
+  assert.match(json.revision, /^[0-9a-f]{16}$/)
+  const png = await cli('render', '--job', 'j')
+  assert.equal(png.status, 0, png.stderr)
+  assert.deepEqual(read('j.wav'), read('j', 'audio.wav'))
+  assert.deepEqual(read('j.stems', 'voice.wav'), read('j', 'stems', 'voice.wav'))
+  writeFileSync(entry, source)
+  alone(...job, '--out', join(root, 'out', 'p.wav'))
+  assert.deepEqual(read('p.wav'), read('j.wav'))
+
+  // The default names, a video's; without --stems none is written.
+  alone('--variant', 'short', '--to', '1')
+  assert.ok(existsSync(join(root, 'out', `${basename(root)}-short-0.0-1.0.wav`)))
+  assert.equal(existsSync(join(root, 'out', `${basename(root)}-short-0.0-1.0.stems`)), false)
+  assert.deepEqual(
+    readdirSync(join(root, 'out')).filter((f) => f.includes('.partial')),
+    [],
+  )
+})
+
+test('render --audio-only refuses the flags of the picture, and a film with no sound leaves the previous WAV (#875)', {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = soundFilm()
+  const cli = (...args: string[]) => run('render', '--audio-only', ...args, '--root', root)
+  for (const [flags, says] of [
+    [['--no-audio'], /remove --no-audio \(it leaves that sound out\)\./],
+    [['--chunk', '0', '--plan', 'x'], /remove --chunk, --plan \(for a plan's frames/],
+    [
+      ['--draft', '--crf', '18', '--format', 'mp4'],
+      /remove --crf, --draft, --format \(for the picture\)\./,
+    ],
+    [['--workers', '2'], /remove --workers \(for the picture\)\./],
+    [['--hdr10'], /remove --hdr10 \(for the picture\)\./],
+    [
+      ['--out', 'out/e.mp4'],
+      /--out out\/e\.mp4: the sound alone is a \.wav file\. Write --out out\/e\.wav\./,
+    ],
+    [['--from', '9'], /--to must be after --from/],
+  ] as [string[], RegExp][]) {
+    const r = await cli(...flags)
+    assert.equal(r.status, 2, flags.join(' '))
+    assert.match(r.stderr, says)
+  }
+  assert.equal(existsSync(join(root, 'out')), false)
+
+  const out = join(root, 'out', 'mix.wav')
+  assert.equal((await cli('--stems', '--out', out)).status, 0)
+  const before = [out, join(root, 'out', 'mix.stems', 'voice.wav')].map((f) => readFileSync(f))
+  const kept = () => {
+    assert.deepEqual(
+      [out, join(root, 'out', 'mix.stems', 'voice.wav')].map((f) => readFileSync(f)),
+      before,
+    )
+    assert.deepEqual(readdirSync(join(root, 'out')).sort(), ['mix.stems', 'mix.wav'])
+  }
+  // The film's sound ends at 3.2 s: heard nowhere in the window, preroll included.
+  const after = await cli('--stems', '--from', '3.8', '--out', out)
+  assert.notEqual(after.status, 0)
+  assert.match(after.stderr, /The film makes no sound from 3\.8 to 4\.004 s: nothing was written\./)
+  kept()
+  const entry = join(root, 'src', 'composition.ts')
+  for (const [audio, says] of [
+    ['', /The film makes no sound from 0 to 4\.004 s/],
+    ['audio: async () => [],', /The film makes no sound from 0 to 4\.004 s/],
+    [
+      "audio: async () => [{ src: 'none.wav', at: 0 }],",
+      /Audio clip 0 \(none\.wav\) cannot be read/,
+    ],
+    ["audio: async () => { throw new Error('no band') },", /no band/],
+  ] as [string, RegExp][]) {
+    writeFileSync(entry, readFileSync(join(soundFilm(audio), 'src', 'composition.ts')))
+    const r = await cli('--stems', '--out', out)
+    assert.notEqual(r.status, 0)
+    assert.match(r.stderr, says)
+    kept()
+  }
+})
+
+test('render --audio-only leaves the previous WAV and stems when one of them cannot be replaced (#875)', {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = soundFilm()
+  const out = join(root, 'out', 'mix.wav')
+  const stems = join(root, 'out', 'mix.stems')
+  const sound = (...args: string[]) =>
+    run('render', '--audio-only', '--stems', '--out', out, ...args, '--root', root)
+  assert.equal((await sound()).status, 0)
+  const files = [out, join(stems, 'music.wav'), join(stems, 'voice.wav')]
+  const before = files.map((f) => readFileSync(f))
+  const fails = async (file: string) => {
+    const r = await sound('--loudness=-30')
+    assert.equal(r.status, 2, r.stdout)
+    assert.ok(r.stderr.includes(`${file} could not be replaced (`), r.stderr)
+    assert.deepEqual(readdirSync(join(root, 'out')).sort(), ['mix.stems', 'mix.wav'])
+  }
+  // Windows refuses to move a folder with a file open in it (a stem in a player).
+  if (process.platform === 'win32') {
+    const held = openSync(files[2] as string, 'r')
+    try {
+      await fails(stems)
+    } finally {
+      closeSync(held)
+    }
+    assert.deepEqual(
+      files.map((f) => readFileSync(f)),
+      before,
+    )
+  }
+  // The WAV, the last to move: a folder in its place is refused everywhere.
+  rmSync(out)
+  mkdirSync(join(out, 'in-the-way'), { recursive: true })
+  await fails(out)
+  assert.deepEqual(
+    files.slice(1).map((f) => readFileSync(f)),
+    before.slice(1),
+  )
+  // The first stems of a film go too.
+  rmSync(stems, { recursive: true })
+  assert.equal((await sound()).status, 2)
+  assert.deepEqual(readdirSync(join(root, 'out')), ['mix.wav'])
+  rmSync(out, { recursive: true })
+  assert.equal((await sound()).status, 0)
+  assert.deepEqual(
+    files.map((f) => readFileSync(f)),
+    before,
+  )
+  assert.deepEqual(readdirSync(join(root, 'out')).sort(), ['mix.stems', 'mix.wav'])
+})
+
+test('render --stop ends render --audio-only while the film computes its sound (#875)', {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = soundFilm(`audio: async () => {
+      console.error('computing')
+      await new Promise((done) => setTimeout(done, 60_000))
+      return []
+    },`)
+  const main = fileURLToPath(new URL('./main.ts', import.meta.url))
+  const render = spawn(process.execPath, [main, 'render', '--audio-only', '--root', root])
+  let err = ''
+  render.stderr.on('data', (d: Buffer) => {
+    err += d.toString()
+  })
+  const exited = new Promise<number>((done) => render.on('close', (c) => done(c ?? -1)))
+  while (!err.includes('computing') && render.exitCode === null) await sleep(100)
+  const stopped = await run('render', '--stop', '--root', root)
+  assert.match(stopped.stdout, new RegExp(`Stopped the render in .* \\(pid ${render.pid}\\)`))
+  assert.notEqual(await exited, 0)
+  assert.match(err, /Stopped by render --stop: the output was left as it was/)
+  assert.equal(existsSync(join(root, 'out')), false)
+  assert.deepEqual(readdirSync(join(root, '.shaderera', 'render')), [])
+})
+
+test('render --stop counts a render too busy to answer yet, not as none running (#875)', async () => {
+  const root = tempDir('busy')
+  const busy = createServer(() => {})
+  await new Promise<void>((done) => busy.listen(0, '127.0.0.1', done))
+  try {
+    mkdirSync(join(root, '.shaderera', 'render'), { recursive: true })
+    const file = join(root, '.shaderera', 'render', `${process.pid}.json`)
+    const { port } = busy.address() as AddressInfo
+    writeFileSync(file, JSON.stringify({ pid: process.pid, port, token: 'x' }))
+    assert.deepEqual(await stopRenders(root, 0), { stopped: [], slow: [process.pid] })
+    assert.ok(existsSync(file))
+  } finally {
+    busy.close()
+    busy.closeAllConnections()
+  }
 })
 
 // The mix's rules are tested in mix.it.ts; this proves render reaches them.

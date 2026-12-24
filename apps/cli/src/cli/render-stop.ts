@@ -39,7 +39,7 @@ export const stoppable = async (root: string, onStop: () => void): Promise<() =>
 
 /**
  * Stops every render running in the project and waits for each to end (at most `waitMs`). A file
- * of a process that has ended, or that no longer answers, is removed. Returns the pids stopped and
+ * of a process that has ended, or whose port is closed, is removed. Returns the pids stopped and
  * the ones still ending.
  */
 export const stopRenders = async (
@@ -70,9 +70,10 @@ export const stopRenders = async (
       method: 'POST',
       headers: { Authorization: `Bearer ${r.token}` },
       signal: AbortSignal.timeout(5000),
-    }).catch(() => null)
-    if (answer?.ok) asked.push(r.pid)
-    // A pid taken by another process since, or a render that no longer answers: stale.
+    }).catch((error: Error) => (error.name === 'TimeoutError' ? 'busy' : null))
+    // A render ffmpeg holds while it mixes the sound does not answer yet: it stops once it reads this.
+    if (answer === 'busy' || answer?.ok) asked.push(r.pid)
+    // A pid taken by another process since, or a render whose port closed: stale.
     else if (!answer) rmSync(file, { force: true })
   }
   const until = Date.now() + waitMs

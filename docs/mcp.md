@@ -31,9 +31,10 @@ after it started, and several projects, each with its own child.
 
 For each project the server keeps one child process open and reopens it (rebuilding the entry) on the next call
 after any file under the root changes, except in `node_modules`, `.shaderera`, `out`, `versions`
-and `NVIDIA Corporation` (a folder the NVIDIA driver can write there). So an
-edit is picked up without restarting the server. `shaderera.json` is read again with it, so a new
-size or fps reaches every tool.
+and `NVIDIA Corporation` (a folder the NVIDIA driver can write there), or after a module the film
+imports from elsewhere changes: through a link (a symlink or junction) or from outside the root
+(`../../shared/colour.ts`). So an edit is picked up without restarting the server.
+`shaderera.json` is read again with it, so a new size or fps reaches every tool.
 
 Tool calls run one at a time, whole: a `render_frame` with a `camera` never reaches a frame that
 another call renders. A call whose frame never settles fails after a minute without a sign of work (`--timeout`,
@@ -89,7 +90,7 @@ a shader) adds a second text block, its finding as JSON (`code`, `file`, `line`,
 | `get_source` | `id`; `t?` (default 0) | `{ path, file, line, column, around }`; `around` is ±8 numbered lines. Only a file inside the project (symbolic links followed) is read |
 | `check` | `samples?` (default 20, where the CLI's `check` takes 50), `seed?`, `hdr10?`; `variants?` | like `shaderera check`: `{ times, failures, what, msPerFrame, previewVsFinal }`. `hdr10: true` checks the film's HDR10 render (its P010, the peak, the layers' light) and adds `light: { maxCll, maxFall }` in cd/m². With `variants`, `{ variants: [{ variant, ...that }] }` |
 | `render` | `from?`, `to?`, `out?`, `draft?`, `variant?`, `params?`, `job?`, `hdr10?`, `softwareGpu?` | like `shaderera render`: `{ out, frames, seconds }` (needs ffmpeg). `out` must be inside the project; without it a variant and a draft go beside the main film (`out/<name>-<variant>-draft.mp4`). `draft` (a height in pixels, or `true` for 360) is a review render at that size and full fps, as `--draft`; not with `job`, nor are `variant` and `params`, which a job froze. A request with a `progressToken` gets `notifications/progress` as frames are written (`progress` of `total` frames, at most four a second). A whole film at full size is the CLI's job, in a shell. With `job` (a name from the `job` tool), renders that frozen job instead of the working tree. `hdr10: true` (not with `job`: a job is made with it) makes an HDR10 mp4 of a film with `hdr10` in shaderera.json and adds its measured `light` ([HDR10](delivery.md#hdr10)). A source that is not deterministic is refused and no file is left ([determinism.md](determinism.md#export-refuses-a-source-that-fails)). A host on a software GPU is refused before anything is saved unless `softwareGpu: true` ([a software GPU](cli.md#a-software-gpu)) |
-| `save` | `label?`, `note?` | like `shaderera save`: the revision, saved in `versions/`, with `files` as the count of its files rather than each one's hash; the same files always have the same id |
+| `save` | `label?`, `note?` | like `shaderera save`: the revision, saved in `versions/`, with `files` as the count of its files rather than each one's hash, and `links`, the project's links it left out; the same files always have the same id |
 | `versions` | — | like `shaderera versions`: `{ head, log, jobs }`: the head revision, the log of saves, restores and undos, and the render jobs |
 | `restore` | `id` | like `shaderera restore <id>`: the project becomes that revision (the working tree is saved first); returns the revision, without its files' hashes. The next call reopens the child on the restored files |
 | `undo` | — | like `shaderera undo`: the previous revision (unsaved edits are saved first); returns it as `restore` does |
