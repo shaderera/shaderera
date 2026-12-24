@@ -13,7 +13,7 @@ shaderera <command> [--root <dir>] [--variant <name>] [--host node|browser] [--t
 | [`save`, `versions`, `undo`, `restore`, `diff`, `prune`, `job`](#versions-and-jobs) | revisions and frozen render jobs |
 | [`comments`](#comments) | the comments the person leaves on the film: read, add, reply, resolve, wait for the next |
 | [`deliver`](#deliver) | a batch of every variant × locale into `out/deliveries/<batch>/` |
-| [`plan`, `assemble`](#plan-render---chunk-assemble) | render a job's chunks on several machines |
+| [`plan`, `assemble`](#plan-render---chunk-assemble) | render a job in chunks: on several machines, or a long render that must survive a stop |
 | [`reexport`](#reexport) | a job's sound on a delivered file's own picture, or its caption sidecars, with no frame rendered |
 | [`handoff`](#handoff) | a frozen project, its job and `REPRODUCE.md` in `out/handoff/<job>/` |
 | [`review`](#review) | principal frames, a contact sheet and technical checks |
@@ -573,7 +573,8 @@ The default is at most 4: when the host processes sit far below a core each and 
 idle cores, `--workers` up to its cores less two renders faster (on a 16-core machine, a 1080p
 Canvas2D film with a video: 31 fps on 4, 35 on 12). Chunks on one machine (`plan`, several
 `render --chunk`) are not faster than that: each pays its hosts' `open` and the chunks are
-assembled after; they are for several machines.
+assembled after; they are for several machines, or for a long render that must survive a stop: the
+finished chunks stay ([delivery.md](delivery.md#rendering-a-job-on-several-machines)).
 
 The file is written as `<out>.<pid>.partial` (the render's process id, so two renders to one
 `<out>` never share it) and renamed to `<out>` only when it is complete: while a render runs,
