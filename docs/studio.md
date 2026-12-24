@@ -323,7 +323,8 @@ port the frame posts, as with the web player.
   - `{shaderera:"reloading"}` before it unloads.
 - **The page reloads the frame on `changed`.** The frame does not reload itself on edits. Vite
   may reload it once while it optimises dependencies: it then posts `reloading` and a new
-  `runner`.
+  `runner`. An edit to a module the film imports through a link or from outside the project sends
+  no `changed`, since no revision holds it: reload the frame to see it.
 - Other query parameters (a revision counter to force a reload) are passed through and ignored.
 
 ### `GET /events?s=<secret>`
