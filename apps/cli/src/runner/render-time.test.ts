@@ -5,6 +5,7 @@ import {
   footageAsked,
   renderTime,
   resetRenderTime,
+  timeFile,
   timeFrame,
   timeRender,
   timeVideo,
@@ -21,7 +22,7 @@ test('io.video waits count as their union inside render: concurrent waits once, 
   resetRenderTime()
   // The first render after a reset (its shaders compile) is left out.
   await timeRender(() => sleep(30))
-  assert.deepEqual(renderTime(), { renders: 0, renderMs: 0, videoMs: 0, composeMs: 0 })
+  assert.deepEqual(renderTime(), { renders: 0, renderMs: 0, videoMs: 0, readMs: 0, composeMs: 0 })
 
   // Two clips' frames awaited at once count once: about half the two waits added, never both.
   const waits: number[] = []
@@ -65,13 +66,72 @@ test('io.video waits count as their union inside render: concurrent waits once, 
   assert.equal(renderTime().videoMs, after.videoMs)
 })
 
+test('file waits count apart from io.video waits: once where they overlap or nest, never what render did not wait for (#874)', async () => {
+  resetRenderTime()
+  await timeRender(async () => {})
+
+  // A port inside another (io.cache reads its inputs), and two at once, count once.
+  let inner = 0
+  await timeRender(async () => {
+    await Promise.all([
+      timeFile(async () => {
+        inner = await timed(() => timeFile(() => sleep(60)))
+      }),
+      timeFile(() => sleep(60)),
+    ])
+    // The film's own work after the wait is its drawing.
+    await sleep(60)
+  })
+  const one = renderTime()
+  assert.ok(one.readMs > 0 && one.readMs < 1.5 * inner, `${one.readMs} vs ${inner}`)
+  assert.ok(one.readMs < one.renderMs, `${one.readMs} of ${one.renderMs}`)
+  assert.equal(one.videoMs, 0)
+
+  // Beside an io.video wait the time is the video's; the part past it is the file's.
+  await timeRender(() =>
+    Promise.all([
+      timeVideo(() => sleep(60)),
+      timeFile(() => sleep(120)),
+      timeFile(() => sleep(20)),
+    ]),
+  )
+  const both = renderTime()
+  const [video, read] = [both.videoMs - one.videoMs, both.readMs - one.readMs]
+  assert.ok(video > 0 && read > 0, `${video} and ${read}`)
+  const spent = both.renderMs - one.renderMs
+  assert.ok(video + read <= spent + 1e-6, `${video} + ${read} of ${spent}`)
+
+  // The next shot's still, asked ahead: the renders that return without it did not wait for it,
+  // and the one that awaits it counts only its own part.
+  let come = () => {}
+  let ahead: Promise<unknown> = Promise.resolve()
+  await timeRender(async () => {
+    ahead = timeFile(() => new Promise<void>((resolve) => (come = resolve)))
+    await sleep(40)
+  })
+  await timeRender(() => sleep(40))
+  assert.equal(renderTime().readMs, both.readMs)
+  const before = renderTime().renderMs
+  await timeRender(async () => {
+    setTimeout(() => come(), 40)
+    await ahead
+  })
+  const last = renderTime()
+  assert.ok(last.readMs > both.readMs)
+  assert.ok(last.readMs - both.readMs <= last.renderMs - before)
+
+  // A read outside render (open's) is not counted.
+  await timeFile(() => sleep(20))
+  assert.equal(renderTime().readMs, last.readMs)
+})
+
 test('a frame counts its compositor, readback and hand-off apart from its render call, the first after a reset not at all', async () => {
   resetRenderTime()
   const first = timeFrame()
   await first.render(() => sleep(20))
   await sleep(20)
   first.done()
-  assert.deepEqual(renderTime(), { renders: 0, renderMs: 0, videoMs: 0, composeMs: 0 })
+  assert.deepEqual(renderTime(), { renders: 0, renderMs: 0, videoMs: 0, readMs: 0, composeMs: 0 })
 
   const frame = timeFrame()
   const whole = await timed(async () => {

@@ -20,6 +20,10 @@ command that prints nothing looks frozen.
   the end of the render, in every host: a film of about 60 clips that closed none grew to about
   3.5 GB a host and could not run more than three. `frame(i)` after `close()` opens it again, with
   the same bytes.
+- **Work from the fastest disk.** The film's files and its decoded stills (`.shaderera/cache`) are
+  read from inside the project. When `render`'s time line says the film waits on files, move the
+  project to a faster disk, give `io.image` a `maxSize`, and ask for the next shot's stills before
+  the shot starts.
 - **Per-pixel work on the GPU.** A pass over every pixel in JavaScript (`getImageData`, a loop,
   `putImageData`) cost 51 ms a 1080p frame on a quiet machine and 127 ms on a loaded one; the
   same levels or grade in a WGSL pass over `host.gpu`, or a `post-*` plugin, costs well under one.
