@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict'
 import { spawn, spawnSync } from 'node:child_process'
 import {
+  closeSync,
   copyFileSync,
   cpSync,
   existsSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  rmSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs'
@@ -678,6 +681,57 @@ test('render --audio-only refuses the flags of the picture, and a film with no s
     assert.match(r.stderr, says)
     kept()
   }
+})
+
+test('render --audio-only leaves the previous WAV and stems when one of them cannot be replaced (#875)', {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = soundFilm()
+  const out = join(root, 'out', 'mix.wav')
+  const stems = join(root, 'out', 'mix.stems')
+  const sound = (...args: string[]) =>
+    run('render', '--audio-only', '--stems', '--out', out, ...args, '--root', root)
+  assert.equal((await sound()).status, 0)
+  const files = [out, join(stems, 'music.wav'), join(stems, 'voice.wav')]
+  const before = files.map((f) => readFileSync(f))
+  const fails = async (file: string) => {
+    const r = await sound('--loudness=-30')
+    assert.equal(r.status, 2, r.stdout)
+    assert.ok(r.stderr.includes(`${file} could not be replaced (`), r.stderr)
+    assert.deepEqual(readdirSync(join(root, 'out')).sort(), ['mix.stems', 'mix.wav'])
+  }
+  // Windows refuses to move a folder with a file open in it (a stem in a player).
+  if (process.platform === 'win32') {
+    const held = openSync(files[2] as string, 'r')
+    try {
+      await fails(stems)
+    } finally {
+      closeSync(held)
+    }
+    assert.deepEqual(
+      files.map((f) => readFileSync(f)),
+      before,
+    )
+  }
+  // The WAV, the last to move: a folder in its place is refused everywhere.
+  rmSync(out)
+  mkdirSync(join(out, 'in-the-way'), { recursive: true })
+  await fails(out)
+  assert.deepEqual(
+    files.slice(1).map((f) => readFileSync(f)),
+    before.slice(1),
+  )
+  // The first stems of a film go too.
+  rmSync(stems, { recursive: true })
+  assert.equal((await sound()).status, 2)
+  assert.deepEqual(readdirSync(join(root, 'out')), ['mix.wav'])
+  rmSync(out, { recursive: true })
+  assert.equal((await sound()).status, 0)
+  assert.deepEqual(
+    files.map((f) => readFileSync(f)),
+    before,
+  )
+  assert.deepEqual(readdirSync(join(root, 'out')).sort(), ['mix.stems', 'mix.wav'])
 })
 
 test('render --stop ends render --audio-only while the film computes its sound (#875)', {

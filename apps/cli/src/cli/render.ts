@@ -623,18 +623,24 @@ const exportSound = async (
     }
     if (mixed.clips.length === 0 || mixed.loudness?.truePeak === Number.NEGATIVE_INFINITY)
       throw new Error(`The film makes no sound from ${from} to ${to} s: nothing was written.`)
-    for (const [whole, file] of [[made.wav, out], ...(o.stems ? [[made.stems, stems]] : [])] as [
-      string,
-      string,
-    ][])
-      try {
-        if (file === stems) rmSync(file, { recursive: true, force: true })
-        renameSync(whole, file)
-      } catch (error) {
-        throw new Error(
-          `${file} could not be replaced (${(error as NodeJS.ErrnoException).code}): is it open in another program? Close it and render the sound again.`,
-        )
+    // The WAV moves last, so whatever cannot be replaced, the previous files are put back together.
+    const previous = `${stems}.${process.pid}.previous`
+    let file = stems
+    try {
+      if (o.stems) {
+        if (existsSync(stems)) renameSync(stems, previous)
+        renameSync(made.stems, stems)
       }
+      file = out
+      renameSync(made.wav, out)
+    } catch (error) {
+      if (o.stems && !existsSync(made.stems)) rmSync(stems, { recursive: true, force: true })
+      if (existsSync(previous)) renameSync(previous, stems)
+      throw new Error(
+        `${file} could not be replaced (${(error as NodeJS.ErrnoException).code}): is it open in another program? Close it and render the sound again.`,
+      )
+    }
+    rmSync(previous, { recursive: true, force: true })
     const { loudness, gainDb } = mixed
     return {
       out,
