@@ -45,6 +45,7 @@ import {
   type RenderTime,
   renderTime,
   resetRenderTime,
+  timeFile,
   timeFrame,
 } from '../runner/render-time.ts'
 import { adapterLine, softwareAdapter } from './adapter.ts'
@@ -431,10 +432,12 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
       range === 'hdr10' && device && hdr10 ? hdrCompositor(device, width, height, hdr10) : undefined
     compositor = device && !hdr ? gpuCompositor(device, width, height) : undefined
     const read = (path: string) =>
-      recorded(
-        'read',
-        path,
-        async () => new Uint8Array(await readFile(insideForRead(m.root, path))),
+      timeFile(() =>
+        recorded(
+          'read',
+          path,
+          async () => new Uint8Array(await readFile(insideForRead(m.root, path))),
+        ),
       )
     const host: Host = {
       manifest: m.manifest,
@@ -452,13 +455,15 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
         }),
         canvas: (w, h) => createCanvas(w, h) as unknown as OffscreenCanvas,
         font: (path, family) =>
-          recorded('font', path, async () => {
-            const file = insideForRead(m.root, path)
-            if (!GlobalFonts.registerFromPath(file, family)) {
-              throw new Error(`Could not load the font ${path}.`)
-            }
-            fonts.fonts.push({ family, path: file })
-          }),
+          timeFile(() =>
+            recorded('font', path, async () => {
+              const file = insideForRead(m.root, path)
+              if (!GlobalFonts.registerFromPath(file, family)) {
+                throw new Error(`Could not load the font ${path}.`)
+              }
+              fonts.fonts.push({ family, path: file })
+            }),
+          ),
       },
     }
     const module = await import(pathToFileURL(m.entryFile).href)

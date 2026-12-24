@@ -207,7 +207,7 @@ export type Child = {
   /** How often render read the wall clock since the host opened (counted, never blocked). */
   clock(): Promise<ClockReads>
   /**
-   * Its render calls' time and their waits on io.video since the last reset (#454); `reset`
+   * Its render calls' time and their waits on io.video and files since the last reset (#454); `reset`
    * starts them again after this reply.
    */
   profile(reset?: boolean): Promise<HostProfile>

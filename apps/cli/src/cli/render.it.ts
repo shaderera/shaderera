@@ -57,7 +57,7 @@ test('a piped render reports every frame only when asked (a parent process asks)
   // Where the frame time went (#454), at the end.
   assert.match(
     asked.stdout,
-    /^time: [\d.]+ ms a frame · on the host: drawing [\d.]+ ms, compositor and readback [\d.]+ ms, waiting on io\.video [\d.]+ ms · encoder (idle|busy) \(/m,
+    /^time: [\d.]+ ms a frame · on the host: drawing [\d.]+ ms, compositor and readback [\d.]+ ms, waiting on io\.video [\d.]+ ms, waiting on files [\d.]+ ms · encoder (idle|busy) \(/m,
   )
   // Unasked, and a variant: at its own length, done before a line every 10 s is due.
   const quiet = render('--variant', 'short')

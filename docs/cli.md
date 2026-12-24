@@ -670,41 +670,48 @@ audio: -23.0 LUFS, true peak -20.4 dBTP, range 0.0 LU
 ### Where the time went
 
 At its end a render says where each frame's time went: the wall time a frame; on the host, the
-film's own drawing (the source's `render` call less its waits on `io.video` frames; in the Node
-host also drawing its canvas layers, which Canvas2D there does on the CPU and puts off until the
-canvas is read, so an idle GPU is expected for such a film; in the browser host Chrome draws them
-later, so that part counts with the compositor), the compositor and readback (from the end of the
-render call until the frame's bytes are handed to the CLI: the layers composited, the frame read back
-from the GPU and sent over the pipe or POSTed), and the `io.video` waits; and whether the encoder kept up (it took each frame in at most a quarter
-of the time: idle) or set the pace (busy). With several hosts the host's figures are each host's,
-so they count once over the hosts. While the encoder is idle, the host's three over the hosts plus
-the time each frame waited on the encoder add up to the wall time a frame within a quarter of it:
-the rest is the CLI's own work on each frame and, in the browser host, laying out the film's
-`dom`, which none of them counts. A busy encoder sets the pace, and the hosts' work on the next
-frames overlaps its wait, so the sum can then be more than the frame. When
-the encoder is idle and one of the host's parts is its largest and fills at least half of each
-host's share of the time, a second line names it: the film's own drawing points to the speed
-guide's [Footage and stills on the GPU](guides/speed.md#footage-and-stills-on-the-gpu), the
-compositor and readback to [Expensive films](guides/speed.md#expensive-films) (more hosts, fewer
-layers). On a host with a GPU, when the film opens `io.video` clips or `io.image` stills, or
-returns a canvas layer, the line names the fix `check`'s `footage-draw` note gives (or, for a
-canvas layer alone, drawing on `host.gpu` and returning a GPU texture) in place of the drawing's
-general cause, or after the compositor's; while the encoder is idle and neither leads (the `io.video` waits are the largest, or
-the parts are even), a film that draws its footage that slow way still gets the fix, after "The
+film's own drawing (the source's `render` call less its waits on `io.video` frames and on files;
+in the Node host also drawing its canvas layers, which Canvas2D there does on the CPU and puts off
+until the canvas is read, so an idle GPU is expected for such a film; in the browser host Chrome
+draws them later, so that part counts with the compositor), the compositor and readback (from the
+end of the render call until the frame's bytes are handed to the CLI: the layers composited, the
+frame read back from the GPU and sent over the pipe or POSTed), the `io.video` waits, and the
+waits on files; and whether the encoder kept up (it took each frame in at most a quarter of the
+time: idle) or set the pace (busy). The waits on files are `io.read`, `io.font`, and what
+`io.image`, `io.cache` and `io.bake` read and write, a still the CLI decodes for the hosts
+included; a still or a bake frame the host decodes itself (a still too large for the cache) and
+`io.cache`'s `make` count as drawing. Waits at the same time count once, as `io.video`'s when one
+of its frames is among them. What was asked for ahead counts only in the `render` call it comes in,
+and only from when the film's own work first leaves the host free to wait. With several hosts the host's figures are each host's, so they count once over the
+hosts. While the encoder is idle, the host's four over the hosts plus the time each frame waited
+on the encoder add up to the wall time a frame within a quarter of it: the rest is the CLI's own
+work on each frame and, in the browser host, laying out the film's `dom`, which none of them
+counts. A busy encoder sets the pace, and the hosts' work on the next frames overlaps its wait, so
+the sum can then be more than the frame. When the encoder is idle and one of the host's parts is
+its largest and fills at least half of each host's share of the time, a second line names it: the
+film's own drawing points to the speed guide's [Footage and stills on the
+GPU](guides/speed.md#footage-and-stills-on-the-gpu), the compositor and readback to [Expensive
+films](guides/speed.md#expensive-films) (more hosts, fewer layers), and so do the waits on files
+(a faster disk, `io.image`'s `maxSize`, the next shot's stills asked for ahead). On a host with a
+GPU, when the film opens `io.video` clips or `io.image` stills, or returns a canvas layer, the
+line names the fix `check`'s `footage-draw` note gives (or, for a canvas layer alone, drawing on
+`host.gpu` and returning a GPU texture) in place of the drawing's general cause, or after the
+compositor's; while the encoder is idle and neither leads (the `io.video` waits are the largest,
+or the parts are even), a film that draws its footage that slow way still gets the fix, after "The
 hosts take each frame while the encoder waits." The figures start at the first frame written: the
 preroll, what the hosts rendered before and the first frame (which compiles the shaders) are left
 out. The wall time does include the determinism re-check at the end and ffmpeg's flush. A host
 that cannot give its figures leaves them out, never the render:
 
 ```
-time: 27.1 ms a frame · on the host: drawing 0.9 ms, compositor and readback 22.7 ms, waiting on io.video 0.0 ms · encoder idle (it took each frame in 3.3 ms and waited for the next)
+time: 27.1 ms a frame · on the host: drawing 0.9 ms, compositor and readback 22.7 ms, waiting on io.video 0.0 ms, waiting on files 0.0 ms · encoder idle (it took each frame in 3.3 ms and waited for the next)
 The compositor and readback take most of each frame while the encoder waits: every frame's layers are composited, read back and handed to the CLI on its host, so more hosts (--workers) on idle cores, fewer layers, and layers as GPU textures rather than canvases make it faster. See guides/speed.md, "Expensive films".
 ```
 
 With `--json` it is the `frame-time` finding (`info`), whose `measured` holds the figures as JSON:
-`frames`, `hosts`, `frameMs`, `renderMs` (the render call, its `io.video` waits included),
-`videoMs`, `composeMs` (the compositor and readback), `encoderMs`, `encoderIdle`, and `drawing`
-and `compositor` (the part a second line names).
+`frames`, `hosts`, `frameMs`, `renderMs` (the render call, its waits included), `videoMs`, `readMs`
+(the waits on files), `composeMs` (the compositor and readback), `encoderMs`, `encoderIdle`, and
+`drawing`, `compositor` and `files` (the part a second line names).
 A render of frames made before the encode (`--hdr10`, `assemble`) has none.
 
 A source with `captions()` gets `<name>.srt` and `<name>.vtt` beside the file. A source that is
