@@ -209,7 +209,7 @@ every host gives the same bytes ([ADR 0027](adr/0027-video-frames-as-ycbcr.md)).
 
 What a host needs and both of Shaderera's share (`checkManifest`, `withVariant`, `openSource`,
 `seekable`, `over`, `straight`, `matte`, `opaque`, `gpuCompositor`, `yuvFits`, `hdrCompositor`,
-`p010Fits`, `finalOnly`, `layerInfo`, `lightChecked`, `rangeOf`, `paramDefaults`, `fullDevice`,
+`p010Fits`, `describeDiff`, `finalOnly`, `layerInfo`, `lightChecked`, `rangeOf`, `paramDefaults`, `fullDevice`,
 `timecodeOf`, `toSrt`, `toVtt`, …), the float64 references the HDR compositor is held to (`rgb10Reference`,
 `p010Reference`, `lightReference`) and the numbers they share with the CLI (`CODE_LIGHT`,
 `peakCode`, `whiteOf`), for another host that opens a source the way the CLI does. Usable, and

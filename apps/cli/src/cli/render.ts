@@ -17,6 +17,7 @@ import {
   mostLight,
   readPlan,
   renderChunk,
+  valuesOf,
 } from '../deliver/chunks.ts'
 import { removePartials } from '../deliver/claim.ts'
 import { preflightChunk, preflightPng } from '../deliver/disk.ts'
@@ -435,6 +436,7 @@ const exportOnce = async (
           },
           inspect: child.has.inspect ? (t, host) => (hosts[host] as Child).inspect(t) : undefined,
           sequential: Boolean(child.has.sequential),
+          values: valuesOf(input),
           sink: {
             ...sink,
             write: async (pixels) => {

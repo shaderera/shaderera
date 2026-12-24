@@ -1,5 +1,11 @@
-import { type DeterminismFailure, revisit, type Visit } from './determinism.ts'
-import { sha256 } from './hash.ts'
+import {
+  type DeterminismFailure,
+  describeDiff,
+  type FrameValues,
+  heldFrames,
+  revisit,
+  type Visit,
+} from './determinism.ts'
 import type { Json } from './protocol.ts'
 import { frameAt, frameTimes } from './time.ts'
 
@@ -18,25 +24,34 @@ const SEQUENTIAL_RECHECKS = 8
  * The frames of `times` rendered again before the sink may end: the film's frames 0, n, 2n …, n its
  * frames a second (rounded), so one a second of film. They are picked by the film's frame number,
  * not by the window, so every frame a window re-checks is re-checked by any render that holds it
- * (the whole film, a chunk of a plan): a render and a window of it check the same frames (#447).
+ * (the whole film, a chunk of a plan): a render and a window of it check the same frames (#447),
+ * unless the range holds more of them than `most` (thinned).
  */
 const rechecked = (times: readonly number[], fps: number, sequential = false): number[] => {
   const every = Math.max(1, Math.round(fps))
   const grid = times.filter((t) => frameAt(t, fps) % every === 0)
-  if (!sequential || grid.length <= SEQUENTIAL_RECHECKS) return grid
   // A sequential source reaches an earlier frame by replaying from frame 0 (or a checkpoint), so
-  // each re-checked frame can cost the whole film: 8 of the grid, spread evenly, keep it fixed.
-  return Array.from(
-    { length: SEQUENTIAL_RECHECKS },
-    (_, i) => grid[Math.round((i * (grid.length - 1)) / (SEQUENTIAL_RECHECKS - 1))] as number,
-  )
+  // each re-checked frame can cost the whole film: 8 of the grid keep it fixed.
+  return sequential ? thinned(grid, SEQUENTIAL_RECHECKS) : grid
 }
+
+/** At most `most` of the grid, spread evenly, its ends among them. */
+const thinned = (grid: readonly number[], most: number): number[] =>
+  grid.length <= most
+    ? [...grid]
+    : Array.from(
+        { length: most },
+        (_, i) => grid[Math.round((i * (grid.length - 1)) / (most - 1))] as number,
+      )
 
 const describe = (failures: readonly DeterminismFailure[]): string =>
   failures
     .slice(0, 3)
     .map((f) => {
-      const what = f.kind === 'pixels' ? 'pixels' : f.changes.map((c) => c.path).join(', ')
+      const what =
+        f.kind === 'pixels'
+          ? `pixels, ${describeDiff(f.diff)}`
+          : f.changes.map((c) => c.path).join(', ')
       return `t=${f.t} after t=${f.after}: ${what}`
     })
     .join('; ')
@@ -89,6 +104,8 @@ export const exportFrames = async (o: {
    * may not re-check a frame a window inside it re-checks.
    */
   sequential?: boolean
+  /** How the frames' values are stored, to compare them: bytes by default. */
+  values?: FrameValues
   /**
    * How many of the first frames the sink already holds (a resumed export): they are neither
    * rendered nor written, except the ones the determinism re-check samples, which are rendered so
@@ -97,7 +114,8 @@ export const exportFrames = async (o: {
   skip?: number
 }): Promise<{ readonly frames: number }> => {
   const times = frameTimes(o.fps, o.from, o.to)
-  const checked = new Set(rechecked(times, o.fps, o.sequential))
+  let checked = new Set(rechecked(times, o.fps, o.sequential))
+  let sized = false
   const first = new Map<number, Visit & { host: number }>()
   const hosts = Math.max(1, Math.floor(o.hosts ?? 1))
   // The host each re-checked frame went to first, and the last frame each host was asked for.
@@ -128,11 +146,14 @@ export const exportFrames = async (o: {
       ask(index)
       const pixels = await (asked.get(index) as Promise<Uint8Array | Uint8ClampedArray>)
       asked.delete(index)
+      // The first frame says how large they are, so how many can be held until the re-check.
+      if (!sized) checked = new Set(thinned([...checked], heldFrames(pixels.byteLength)))
+      sized = true
       if (checked.has(t)) {
-        const hash = await sha256(pixels)
         const host = hostOf.get(index) as number
         const json = o.inspect ? await o.inspect(t, host) : undefined
-        first.set(t, { hash, json, host })
+        // A copy: the sink may take the frame's buffer.
+        first.set(t, { pixels: pixels.slice(), json, host })
       }
       // After the frame's inspect: with one frame at a time, the source has not moved on.
       ask(index + ahead)
@@ -147,6 +168,7 @@ export const exportFrames = async (o: {
         render: o.render,
         inspect: o.inspect,
         hosts,
+        ...(o.values ? { values: o.values } : {}),
         signal: o.signal,
         onVisit: o.onRecheck && ((done, total) => o.onRecheck?.(done - 1, total)),
       },

@@ -31,6 +31,7 @@ test('the stable and experimental entries export exactly what docs/api.md lists'
     'CODE_LIGHT',
     'GRAPHICS_WHITE',
     'checkManifest',
+    'describeDiff',
     'dropFrame',
     'finalOnly',
     'formatShaderError',

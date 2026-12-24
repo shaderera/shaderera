@@ -378,7 +378,7 @@ test('an hdr10 job renders in chunks, each with its light, and assemble writes t
   // check --hdr10 hashes the P010 and reports the light; the job's chunks are lossless P010.
   const check = cli(root, 'check', '--hdr10', '--samples', '3')
   assert.equal(check.status, 0, check.stderr)
-  assert.match(check.stdout, /HDR10: P010 hashed; at most 10000 cd\/m² \(MaxCLL\)/)
+  assert.match(check.stdout, /HDR10: P010 compared; at most 10000 cd\/m² \(MaxCLL\)/)
   // Another delivery of the job from the same chunks (assemble --job) declares their light too,
   // and a remux of its sound (reexport audio) keeps the display and light it declared.
   const review = cli(root, 'job', '--name', 'hr', '--hdr10')

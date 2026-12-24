@@ -9,7 +9,7 @@ export {
   gpuCompositor,
   yuvFits,
 } from './compositor.ts'
-export { sampleTimes } from './determinism.ts'
+export { describeDiff, type FrameValues, sampleTimes } from './determinism.ts'
 export { fullDevice } from './device.ts'
 export { gainAt, sampleClips } from './gain.ts'
 export {

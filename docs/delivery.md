@@ -568,7 +568,7 @@ const open: Open = ({ gpu, range }) => ({
 **3. Check, render, deliver.**
 
 ```sh
-npx shaderera check --hdr10              # P010 hashed in two orders, the peak, the layers' light
+npx shaderera check --hdr10              # P010 compared in two orders, the peak, the layers' light
 npx shaderera render --hdr10 --master    # out/<name>.mp4, HEVC Main 10
 npx shaderera render --hdr10 --format prores-hq --out out/film-hdr.mov
 npx shaderera deliver --hdr10 --sdr --master --name launch

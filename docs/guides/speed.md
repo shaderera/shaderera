@@ -27,9 +27,8 @@ command that prints nothing looks frozen.
 - **A heavy Canvas2D film: try `--host browser`.** Canvas2D in the Node host draws on the CPU, and
   the GPU sits idle. Chrome draws it on the GPU: at 2560×1440 on one host, three large blurs took
   36 ms a frame, not 210. Its pixels differ slightly from Node's, so keep the whole film on one
-  host (`"host": "browser"` in `shaderera.json`). Try a short window first: a film that drew a
-  scaled still and 400 curves on one canvas was refused as not deterministic there, though either
-  alone was not. When it is refused, or still slow, move the heavy part to `host.gpu`.
+  host (`"host": "browser"` in `shaderera.json`). When it is
+  still slow, move the heavy part to `host.gpu`.
 - **Call a heavy WGSL function from one site.** The browser inlines every call, so a large
   function called from several places compiles once per place and a pipeline can take seconds
   before the first frame (`guides/shader-compile.md`).

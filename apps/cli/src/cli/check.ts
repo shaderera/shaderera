@@ -4,7 +4,7 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve, sep } from 'node:path'
 import type { DeterminismReport, Manifest } from '@shaderera/core'
 import { checkDeterminism, diffPixels, frameAt } from '@shaderera/core'
-import { type LightLevels, type SeekStats, sampleTimes } from '@shaderera/core/host'
+import { describeDiff, type LightLevels, type SeekStats, sampleTimes } from '@shaderera/core/host'
 import { mostLight } from '../deliver/chunks.ts'
 import type { Child, ClockReads } from '../node/child.ts'
 import { outside } from '../node/inside.ts'
@@ -94,6 +94,7 @@ export const checkChild = async (
   const report = await checkDeterminism({
     times,
     seed,
+    ...(hdr ? { values: 'u16' as const } : {}),
     render: (t) => render(t, 'final'),
     inspect: child.has.inspect ? (t) => child.inspect(t) : undefined,
   })
@@ -311,7 +312,7 @@ const checkOne = async (
     const compare = `  preview vs final: mean ${mean.toFixed(3)}, max ${max}${r.light ? ' 10-bit codes' : ''} over ${at.length} t`
     const peak = project.manifest.hdr10?.mastering.peak
     const hdr = r.light
-      ? `  HDR10: P010 hashed; at most ${Number(r.light.maxCll.toFixed(2))} cd/m² (MaxCLL) and a frame average of ${Number(r.light.maxFall.toFixed(2))} cd/m² (MaxFALL), within the mastering display's ${peak} cd/m²`
+      ? `  HDR10: P010 compared; at most ${Number(r.light.maxCll.toFixed(2))} cd/m² (MaxCLL) and a frame average of ${Number(r.light.maxFall.toFixed(2))} cd/m² (MaxFALL), within the mastering display's ${peak} cd/m²`
       : undefined
     if (r.failures.length === 0) {
       out.log(
@@ -342,7 +343,7 @@ const checkOne = async (
               .slice(0, 5)
               .map((c) => c.path)
               .join(', ')
-          : `${f.first.slice(0, 12)} != ${f.second.slice(0, 12)}`
+          : describeDiff(f.diff)
       const line = `t=${ms(f.t)} ${f.after === null ? 'rendered first' : `after t=${ms(f.after)}`}, ${f.kind}: ${detail}`
       out.log(`  ✗ ${line}`)
       out.found({ code: 'determinism', severity: 'error', message: line, t: [ms(f.t)] })
