@@ -575,6 +575,18 @@ Canvas2D film with a video: 31 fps on 4, 35 on 12). Chunks on one machine (`plan
 `render --chunk`) are not faster than that: each pays its hosts' `open` and the chunks are
 assembled after; they are for several machines.
 
+**Memory.** Each host holds its own copy of the film's pictures, so a film with many large ones can
+take several GB a host. When it does, give `io.image` a `maxSize` first: the largest size the film
+draws the still. In the Node host a render on the default number of workers looks at the free memory
+after its first frames, then at most every 2 s. When less is free than its largest host holds, and
+that host holds at least 1 GB, it closes one host once the frames sent to it are written, says so on
+stderr, and goes on with the rest; the first host always stays, and the file is the same. With
+`--workers <n>` every host stays, and one line on stderr warns. This holds for `render --chunk`,
+`render --reuse` and `deliver` too. The browser host gives no figure and macOS does not say how much
+is really free, so nothing is closed there. At its end a render prints the most memory a host held
+(`memory: 5.7 GB a host at most`; `peakMemory`, in bytes, with `--json`), to plan how many renders
+fit at once.
+
 The file is written as `<out>.<pid>.partial` (the render's process id, so two renders to one
 `<out>` never share it) and renamed to `<out>` only when it is complete: while a render runs,
 `<out>` is the previous film or nothing, never half a film. A render that fails or is
@@ -646,7 +658,7 @@ project, and a job rendered in the browser host.
 | `--encoder <name>` | `x264`, `nvenc`, `qsv`, `amf` or `videotoolbox`. A review: the first GPU encoder of those that takes the frame size with this ffmpeg on this machine (with `--bitrate` or `--maxrate`, `nvenc` only), else `x264`; a master: `x264` ([encoders](delivery.md#quality-and-encoders)). `--crf n` gives a GPU encoder cq n + 1 (NVENC: constant QP n + 1). With `--hdr10`: `x265`, `nvenc` or `videotoolbox` (HEVC), `x265` for a master |
 | `--draft [height]` | off. 360 px high (or the height given, never above the film's) at the film's full fps, to `out/<name>-draft.mp4` ([below](#a-draft)); refused with a job |
 | `--hdr10` | off. An HDR10 mp4 (HEVC Main 10), or with `--format prores-hq\|prores-4444` an HDR10 ProRes mov, of a film whose shaderera.json has `hdr10`, through one lossless chunk ([HDR10](delivery.md#hdr10)); refused without `hdr10`, on ffmpeg before 9.0, on a host without a GPUDevice, and with a job (it froze its range: `job --hdr10`) |
-| `--workers <n>` | up to 4, two cores left free, at least 30 frames each; always 1 for a `sequential` source. Each is its own process, or its own Chrome. Each open `io.video` clip holds `2n + 1` frames kept plus `min(2n + 1, 128 MiB / frame)` (at least 1) decoded ahead, a frame being width × height × 4 bytes (1.5 for `yuv420p`, 3 for `yuv420p10`, each a decoder of its own): 9 kept and 9 ahead, about 149 MB, for 1080p on 4 hosts; 9 and 4, about 431 MB, for 4K on 4 hosts |
+| `--workers <n>` | up to 4, two cores left free, at least 30 frames each; always 1 for a `sequential` source; fewer while it runs when memory runs low ([Memory](#render)), where `--workers <n>` keeps n and warns. Each is its own process, or its own Chrome, with its own copy of the film's pictures: when they do not fit, `io.image`'s `maxSize` is the first thing to try. Each open `io.video` clip holds `2n + 1` frames kept plus `min(2n + 1, 128 MiB / frame)` (at least 1) decoded ahead, a frame being width × height × 4 bytes (1.5 for `yuv420p`, 3 for `yuv420p10`, each a decoder of its own): 9 kept and 9 ahead, about 149 MB, for 1080p on 4 hosts; 9 and 4, about 431 MB, for 4K on 4 hosts |
 | `--progress` | off: a terminal gets the progress line at every frame, a pipe (a background run, `--json`) one line every 10 s; on, a pipe gets it at every frame too. Each says the frame, the fps so far and the time left at that pace: `frame 120/600  23.4 fps  0:20 left`; after the last frame, the determinism re-check's frames: `re-checking 12/20` |
 | `--job <name\|file>` | none: render the working tree. With a job, its frozen revision, variant, params, seed, window and delivery; `--format`, `--bitrate` and the other delivery flags are then refused |
 | `--chunk <i>`, `--plan <dir>` | with `--job`: one chunk of a [plan](#plan-render---chunk-assemble) |
@@ -682,10 +694,12 @@ time: idle) or set the pace (busy). The waits on files are `io.read`, `io.font`,
 included; a still or a bake frame the host decodes itself (a still too large for the cache) and
 `io.cache`'s `make` count as drawing. Waits at the same time count once, as `io.video`'s when one
 of its frames is among them. What was asked for ahead counts only in the `render` call it comes in,
-and only from when the film's own work first leaves the host free to wait. With several hosts the host's figures are each host's, so they count once over the
-hosts. While the encoder is idle, the host's four over the hosts plus the time each frame waited
-on the encoder add up to the wall time a frame within a quarter of it: the rest is the CLI's own
-work on each frame and, in the browser host, laying out the film's `dom`, which none of them
+and only from when the film's own work first leaves the host free to wait. With several hosts the
+host's figures are each host's, so they count once over the hosts (over how many were at work on
+average, when some were closed for [memory](#render)). While the encoder is idle, the host's four
+over the hosts plus the time each frame waited on the encoder add up to the wall time a frame within
+a quarter of it: the rest is the CLI's own work on each frame and, in the browser host, laying out
+the film's `dom`, which none of them
 counts. A busy encoder sets the pace, and the hosts' work on the next frames overlaps its wait, so
 the sum can then be more than the frame. When the encoder is idle and one of the host's parts is
 its largest and fills at least half of each host's share of the time, a second line names it: the
@@ -709,7 +723,8 @@ The compositor and readback take most of each frame while the encoder waits: eve
 ```
 
 With `--json` it is the `frame-time` finding (`info`), whose `measured` holds the figures as JSON:
-`frames`, `hosts`, `frameMs`, `renderMs` (the render call, its waits included), `videoMs`, `readMs`
+`frames`, `hosts` (a fraction when some were closed for memory: how many were at work on average),
+`frameMs`, `renderMs` (the render call, its waits included), `videoMs`, `readMs`
 (the waits on files), `composeMs` (the compositor and readback), `encoderMs`, `encoderIdle`, and
 `drawing`, `compositor` and `files` (the part a second line names).
 A render of frames made before the encode (`--hdr10`, `assemble`) has none.
@@ -1527,9 +1542,10 @@ unchanged. `studio --json` prints one JSON line per event instead ([studio.md](s
   `job`, `diff`, `undo`, `restore`, `versions`, `doctor`, `search`, `info`, `share`, `fork`); `log`:
   the lines any other command printed. `render`, `save`, `job`, `diff`, `check`, `undo` and
   `restore` give the object their [MCP tool](mcp.md) returns: `render` its `out`, `frames`,
-  `seconds`, `encoder`, `probe` and the rest, with its `revision` and `host` (a chunk, a png job and
-  `--reuse` still print lines, in `log`; `--audio-only` gives `out`, `seconds`, `loudness`, `gainDb`,
-  `stems` and, for a job, `revision`); `save`, `undo` and `restore` the revision (`id`, `label`,
-  `files` as a count; `save` also the `links` it left out); `job` the job; `diff` `added`, `removed`,
-  `changed` and `patch`; `check` its report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
+  `seconds`, `encoder`, `probe`, `peakMemory` (the most a Node host held, in bytes) and the rest,
+  with its `revision` and `host` (a chunk, a png job and `--reuse` still print lines, in `log`;
+  `--audio-only` gives `out`, `seconds`, `loudness`, `gainDb`, `stems` and, for a job, `revision`);
+  `save`, `undo` and `restore` the revision (`id`, `label`, `files` as a count; `save` also the
+  `links` it left out); `job` the job; `diff` `added`, `removed`, `changed` and `patch`; `check` its
+  report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
   value there.

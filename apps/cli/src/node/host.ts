@@ -187,9 +187,15 @@ const counted = async <T>(run: () => Promise<T>, timer: FrameTimer): Promise<T> 
 
 /**
  * Where the render calls' time went since the last reset (render-time.ts): what `render` prints;
- * and the io.video frames the latest render call asked for (review's `footage-hold`).
+ * the io.video frames the latest render call asked for (review's `footage-hold`); and the memory
+ * this process holds now and held at most, in bytes (host-memory.ts; none from the browser host).
  */
-export type HostProfile = { time: RenderTime; footage?: FootageAsk[]; drawn?: Drawn }
+export type HostProfile = {
+  time: RenderTime
+  footage?: FootageAsk[]
+  drawn?: Drawn
+  memory?: { rss: number; peak: number }
+}
 
 /**
  * One Dawn per process: a second native Dawn (a library that installs its own `webgpu`, such as a
@@ -569,6 +575,11 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
         time: renderTime(),
         footage: footageAsked(),
         drawn: drawnSoFar(),
+        // maxRSS is in KB.
+        memory: {
+          rss: process.memoryUsage.rss(),
+          peak: process.resourceUsage().maxRSS * 1024,
+        },
       }
       if (m.reset) resetRenderTime()
       return profile

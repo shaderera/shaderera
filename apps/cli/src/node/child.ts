@@ -224,6 +224,8 @@ export type Child = {
    */
   elements(t: number): Promise<DomElement[]>
   close(): Promise<void>
+  /** Closed before the export's end, when memory ran low (host-memory.ts): sent no frame again. */
+  retired?: true
   /**
    * Which optional capabilities the source has. `sequential`: the source is stepped in order, and
    * a seek back restores a checkpoint (`checkpoint: true`) or replays from frame 0.
