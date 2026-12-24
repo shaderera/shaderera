@@ -10,6 +10,7 @@ import {
   utimesSync,
   writeFileSync,
 } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { basename, dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { setTimeout as sleep } from 'node:timers/promises'
@@ -227,6 +228,67 @@ test("a render's frame time adds up: the hosts' drawing, io.video, compositor an
     Math.abs(parts - t.frameMs) <= t.frameMs / 4,
     `the parts ${parts.toFixed(2)} ms of a ${t.frameMs.toFixed(2)} ms frame: ${found.measured}`,
   )
+})
+
+// The hosts say they hold a million GB: more than any machine has free.
+test('a render on the default hosts closes one when memory runs low, and gives the same file; --workers n keeps them (#868)', {
+  skip:
+    (!ffmpeg && 'no ffmpeg') ||
+    (process.platform === 'darwin' && 'macOS does not say how much memory is free') ||
+    (availableParallelism() < 4 && 'one host by default here'),
+}, () => {
+  const main = fileURLToPath(new URL('./main.ts', import.meta.url))
+  const root = copy('./fixtures/mcp/')
+  writeFileSync(
+    join(root, 'shaderera.json'),
+    JSON.stringify({ entry: './src/composition.ts', fps: 30, duration: 4, width: 64, height: 36 }),
+  )
+  writeFileSync(
+    join(root, 'src', 'composition.ts'),
+    `export default ({ io }) => {
+  process.memoryUsage.rss = () => 1e15
+  const canvas = io.canvas(64, 36)
+  return {
+    inspect: (t) => ({ t }),
+    render: (t) => {
+      const g = canvas.getContext('2d')
+      g.fillStyle = 'rgb(' + Math.round(t * 60) + ', 20, 40)'
+      g.fillRect(0, 0, 64, 36)
+      return { color: canvas }
+    },
+  }
+}
+`,
+  )
+  const cli = (...args: string[]) => {
+    const r = spawnSync(process.execPath, [main, ...args, '--root', root], { encoding: 'utf8' })
+    assert.equal(r.status, 0, r.stderr)
+    return r
+  }
+  const render = (name: string, ...flags: string[]) => {
+    const out = join(root, 'out', name)
+    const r = cli('render', '--out', out, '--encoder', 'x264', '--json', ...flags)
+    const film = JSON.parse(r.stdout).result as { workers: number; peakMemory: number }
+    return { ...film, stderr: r.stderr, bytes: readFileSync(out) }
+  }
+  const closing = /Memory is running low .* closing one host, (\d+) left/
+  const fewer = render('default.mp4')
+  assert.ok(fewer.workers > 1)
+  assert.equal(Number(closing.exec(fewer.stderr)?.[1]), fewer.workers - 1, fewer.stderr)
+  assert.ok(fewer.peakMemory > 1e7, `${fewer.peakMemory}`)
+  const kept = render('kept.mp4', '--workers', '3')
+  assert.equal(kept.stderr.match(/Memory is running low/g)?.length, 1, kept.stderr)
+  assert.match(kept.stderr, /--workers 3 is kept/)
+  const one = render('one.mp4', '--workers', '1')
+  assert.doesNotMatch(one.stderr, /Memory is running low/)
+  assert.ok(fewer.bytes.equals(one.bytes) && kept.bytes.equals(one.bytes), 'the same film')
+
+  // A chunk of a plan the same, with the frames retried on a reopened host.
+  cli('job', '--name', 'm')
+  cli('plan', '--job', 'm', '--chunks', '1')
+  const chunk = cli('render', '--job', 'm', '--chunk', '0', '--retries', '1')
+  assert.match(chunk.stderr, closing)
+  assert.match(chunk.stdout, /^memory: [\d.]+ GB a host at most$/m)
 })
 
 test('the output holds the previous film until the new one is complete; a failed render leaves it', {

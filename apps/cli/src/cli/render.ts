@@ -24,6 +24,7 @@ import { exportFinishing } from '../deliver/finishing.ts'
 import { renderReusing } from '../deliver/reuse.ts'
 import { refuseSoftware } from '../node/adapter.ts'
 import type { Child, ClockReads } from '../node/child.ts'
+import { memoryLine, peakMemory, watchMemory } from '../node/host-memory.ts'
 import { outside } from '../node/inside.ts'
 import { frameError, openHosts, reopening } from '../node/open-host.ts'
 import type { Project } from '../node/project.ts'
@@ -166,6 +167,11 @@ const exportOnce = async (
      */
     hosts?: readonly Child[]
     /**
+     * The number of hosts was asked for (--workers): all stay when memory runs low, with a warning.
+     * Otherwise hosts after the first are closed then (watchMemory).
+     */
+    keep?: boolean
+    /**
      * By default a GPU's H.264 encoder for a review where this machine has one, x264 for a master
      * or without; for HDR10, NVIDIA's HEVC for a review where it works here, x265 for a master or
      * without.
@@ -217,6 +223,8 @@ const exportOnce = async (
   captions?: string[]
   /** Wall-clock reads inside render, over every host (counted, never blocked). */
   clock: ClockReads
+  /** The most memory a host held, in bytes (peakMemory); none in the browser host. */
+  peakMemory?: number
   /** Where the frame time went (#454); none for frames rendered before the encode (hdr10, chunks). */
   time?: FrameTime
   /** How the film drew on its hosts (#508), with `time`: the advice names the fast way from it. */
@@ -308,7 +316,10 @@ const exportOnce = async (
   const chunks = `${out}.${process.pid}.chunks`
   try {
     if (!o.hosts) opened = await openHosts(o.more as () => Promise<Child>, workers - 1, workers)
-    const hosts = [child, ...(o.hosts ?? opened)] as [Child, ...Child[]]
+    const all = [child, ...(o.hosts ?? opened)]
+    // An encode tried again goes on without the hosts closed for memory.
+    const hosts = all.filter((h) => !h.retired) as [Child, ...Child[]]
+    const memory = watchMemory(hosts, { keep: o.keep === true })
     let rendered = o.frames
     // An hdr10 render's frames: P010 for HEVC, the R'G'B' codes for ProRes.
     const hdrInput = prores ? 'rgb10' : 'p010'
@@ -324,7 +335,7 @@ const exportOnce = async (
         hdrInput,
         1,
       )
-      const record = await renderChunk(hosts, plan, 0, chunks, o.onFrame, o.signal)
+      const record = await renderChunk(hosts, plan, 0, chunks, o.onFrame, o.signal, o.keep)
       rendered = {
         input: hdrInput,
         count: record.frames,
@@ -427,10 +438,11 @@ const exportOnce = async (
           to,
           // exportFrames sends the frames round the hosts, and splits its re-check between them.
           render: async (t, host) => {
+            memory.asked(t, host)
             try {
               return (await (hosts[host] as Child).render(t, 'final', input)).pixels
             } catch (error) {
-              throw frameError(error, t, manifest.fps, hosts.length)
+              throw frameError(error, t, manifest.fps, memory.active())
             }
           },
           inspect: child.has.inspect ? (t, host) => (hosts[host] as Child).inspect(t) : undefined,
@@ -446,7 +458,8 @@ const exportOnce = async (
               }
             },
           },
-          onFrame: (i, n) => {
+          onFrame: (i, n, t) => {
+            memory.written(i, n, t)
             if (timed++ === 0) {
               exported = performance.now()
               writeMs = 0
@@ -456,8 +469,9 @@ const exportOnce = async (
           onRecheck: o.onFrame && ((i, n) => o.onFrame?.(i, n, 'recheck')),
           signal: o.signal,
           ahead: hosts.length * 2,
-          hosts: hosts.length,
+          hosts: memory.active,
         })
+    await memory.settled()
     const profiles = timing && timed > 1 ? await profilesOf(hosts) : null
     const time = profiles
       ? frameTime({
@@ -496,7 +510,8 @@ const exportOnce = async (
       rmSync(f, { recursive: true, force: true })
     stemsWritten = o.stems === true && mix.clips.length > 0
     const stems = stemsWritten ? mix.stems(`${base}.stems`) : undefined
-    const clock = await clockOf(hosts)
+    const clock = await clockOf(all)
+    const peak = await peakMemory(all)
     const captions = await child.captions()
     if (captions) {
       const cues = windowCaptions(captions, head, to)
@@ -516,6 +531,7 @@ const exportOnce = async (
       ...(mix.level ? { gainDb: mix.level.gainDb } : {}),
       probe: probed,
       clock,
+      ...(peak ? { peakMemory: peak } : {}),
       ...(time ? { time } : {}),
       // Without a GPU compositor a canvas is not uploaded, and there is no videoTexture: no advice.
       ...(time && profiles && child.has.deep ? { drawn: drawnOn(profiles) } : {}),
@@ -852,6 +868,8 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   const child = retrying(opened.child)
   const extra = opened.extra.map(retrying)
   const hosts = [child, ...extra] as const
+  // --workers n is obeyed when memory runs low; the default number is not kept (watchMemory).
+  const keep = v.workers !== undefined
   const interrupt = () => stop.abort(new Error('Interrupted: the output was left as it was.'))
   // `render --stop` in the project stops a video render or a chunk as Ctrl-C does. Its file goes
   // last, so a render still closing its hosts can be stopped too: then it exits at once (#799).
@@ -889,8 +907,10 @@ export const run = async (argv: readonly string[]): Promise<number> => {
         dir,
         onFrame,
         extra,
+        keep,
       }).finally(() => progress && process.stderr.write('\n'))
       const reused = r.plan.chunks.filter((c) => c.reused).reduce((n, c) => n + c.frames, 0)
+      const peak = await peakMemory(hosts)
       for (const c of r.rendered)
         console.log(
           `chunk ${c.index}: ${c.frames} frames from ${Number(c.from.toFixed(4))} s in ${c.seconds.toFixed(1)} s on ${hosts.length} host(s)`,
@@ -900,6 +920,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       console.log(
         `${join(dir, 'plan.json')}: ${r.rendered.reduce((n, c) => n + c.frames, 0)} frames rendered, ${reused} reused from ${resolve(v.reuse)}; ${r.samples} reused frames rendered again matched`,
       )
+      if (peak) console.log(memoryLine(peak))
       console.log(`then: npx shaderera assemble --plan ${dir}`)
       return 0
     }
@@ -921,12 +942,20 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       process.once('SIGINT', interrupt)
       process.once('SIGTERM', interrupt)
       await listen()
-      const r = await renderChunk(hosts, plan, Number(v.chunk), dir, onFrame, stop.signal).finally(
-        () => progress && process.stderr.write('\n'),
-      )
+      const r = await renderChunk(
+        hosts,
+        plan,
+        Number(v.chunk),
+        dir,
+        onFrame,
+        stop.signal,
+        keep,
+      ).finally(() => progress && process.stderr.write('\n'))
       console.log(
         `chunk ${r.index}: ${r.frames} frames in ${r.seconds.toFixed(1)} s on ${hosts.length} host(s) → ${join(dir, plan.chunks[r.index]?.file ?? '')}`,
       )
+      const peak = await peakMemory(hosts)
+      if (peak) console.log(memoryLine(peak))
       return 0
     }
     if (job?.delivery.format === 'png') {
@@ -965,6 +994,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       from: job?.output.from ?? from,
       to: job?.output.to ?? to,
       hosts: extra,
+      keep,
       out:
         typeof v.out === 'string'
           ? resolve(v.out)
@@ -1010,6 +1040,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       )
     else if (loudness !== undefined) say('audio: none to bring to a loudness')
     say(`host: ${JSON.stringify(host)}`)
+    if (sound.peakMemory) say(memoryLine(sound.peakMemory))
     if (sound.time) {
       const line = frameTimeLine(sound.time)
       const hint = frameTimeHint(sound.time, sound.drawn, host.host === 'node')
