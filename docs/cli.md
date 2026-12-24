@@ -589,8 +589,8 @@ removed, out of memory) or a host process that crashed in native code, at a fram
 hosts open, names the `--workers` used and says to render with fewer: each host holds its own GPU
 memory. This holds for `render`, `render --chunk` and `deliver`.
 
-**`render --stop`**, run in the project (or with `--root`), stops every video render and
-`render --chunk` running there, as Ctrl-C does: each closes its hosts, leaves no `.partial`, and
+**`render --stop`**, run in the project (or with `--root`), stops every video render,
+`render --audio-only` and `render --chunk` running there, as Ctrl-C does: each closes its hosts, leaves no `.partial`, and
 fails with `Stopped by render --stop`. It waits for them to end and exits 0, or 1 when one is
 still ending after a minute; with none running it exits 0 and says so. A render that runs keeps
 `.shaderera/render/<pid>.json` (its pid, a port on 127.0.0.1 and a stop token, readable by the
@@ -633,7 +633,7 @@ project, and a job rendered in the browser host.
 | Flag | Default |
 |---|---|
 | `--from <s>`, `--to <s>` | 0, `duration`. A window outside the film, or `--to` before `--from`, is refused before anything renders |
-| `--out <file>` | `<root>/out/<root folder name>.mp4` (`.mov` for ProRes); a window that is not the whole film adds its seconds, `out/<name>-4.0-6.5.mp4` for `--from 4 --to 6.5`, so it never replaces the full film; a given path is relative to the working directory, and inside the project it must be under `out/` (anything else in the project is saved into each revision) |
+| `--out <file>` | `<root>/out/<root folder name>.mp4` (`.mov` for ProRes); a window that is not the whole film adds its seconds, `out/<name>-4.0-6.5.mp4` for `--from 4 --to 6.5`, so it never replaces the full film; a given path is relative to the working directory, and inside the project it must be under `out/` (anything else in the project is saved into each revision). It ends in `.mp4`, `.m4v`, `.mov` or `.mkv` for H.264 (no `.mkv` with `--hdr10` or `--no-edit-list`), in `.mov` or `.mkv` for ProRes; any other name is refused before anything renders, and so it is in `assemble` and `reexport audio`. A png job's is its folder |
 | `--format <f>` | `mp4` (H.264); `prores-hq` or `prores-4444` ([ProRes](delivery.md#prores)). A png handoff is a job's: `shaderera job --png` |
 | `--master` | off: review quality (crf 16, preset veryfast). On: crf 10, preset veryfast ([quality](delivery.md#quality-and-encoders)) |
 | `--crf <n>` | the quality's. A whole number 0–51, lower is better; anything else is refused before anything renders |
@@ -641,6 +641,7 @@ project, and a job rendered in the browser host.
 | `--no-edit-list` | off. An mp4 without edit lists ([edit lists](delivery.md#edit-lists)) |
 | `--stems` | off. One WAV per clip `group` beside the file ([stems](delivery.md#stems-and-captions)) |
 | `--no-audio` | off. No audio stream (a png job: no `audio.wav`) |
+| `--audio-only` | off. The mix alone, to `out/<name>.wav`, with no frame drawn ([below](#the-sound-alone)) |
 | `--loudness=<LUFS>` | none. Move the mix to a target by one constant gain ([loudness](delivery.md#loudness)). Write it with `=`, since the value starts with a dash |
 | `--encoder <name>` | `x264`, `nvenc`, `qsv`, `amf` or `videotoolbox`. A review: the first GPU encoder of those that takes the frame size with this ffmpeg on this machine (with `--bitrate` or `--maxrate`, `nvenc` only), else `x264`; a master: `x264` ([encoders](delivery.md#quality-and-encoders)). `--crf n` gives a GPU encoder cq n + 1 (NVENC: constant QP n + 1). With `--hdr10`: `x265`, `nvenc` or `videotoolbox` (HEVC), `x265` for a master |
 | `--draft [height]` | off. 360 px high (or the height given, never above the film's) at the film's full fps, to `out/<name>-draft.mp4` ([below](#a-draft)); refused with a job |
@@ -764,6 +765,30 @@ Measured on one machine (16 cores, RTX 5070 Ti, other work running on it at the 
 `3d-product` rendered its frames in 3.1 s, 1.3 s as a draft (the whole command 10.4 s and 6.6 s,
 its build and open the same); a Canvas2D film over a 1080p `testsrc2` clip in 9.0 s, 5.1 s as a
 draft (10.1 s and 6.1 s), where decoding the clip at full size is most of what is left.
+
+### The sound alone
+
+While the music, the voice and their levels are being set, the picture is not needed.
+`render --audio-only` opens the film, calls its `audio()` and writes the mix as a 48 kHz 24-bit
+WAV, the file a png job's `audio.wav` is. It draws no frame, opens one host and saves no revision.
+
+```
+$ shaderera render --audio-only --stems --from 60 --to 90 --loudness=-14 --out out/mix.wav
+/path/to/project/out/mix.wav
+the sound alone in 1.7 s, no frames rendered
+/path/to/project/out/mix.stems/dialogue.wav
+/path/to/project/out/mix.stems/music.wav
+audio: -14.0 LUFS, true peak -11.9 dBTP, range 0.2 LU (gain 27.50 dB for -14 LUFS)
+```
+
+- `--stems` writes the stems into `<out without its extension>.stems/`: the same bytes as
+  `render --stems` gives for the same window, the preroll included.
+- It works with `--from`, `--to`, `--variant`, `--param`, `--loudness` and `--json`. With `--job` it
+  is the job's frozen film, window and stems, to `out/<job>.wav`; a png job too.
+- `--out` ends in `.wav`. `--no-audio`, and the flags of the picture (`--format`, `--crf`,
+  `--draft`, `--hdr10`, `--workers` and the like) or of a plan's chunks are refused.
+- A window with no sound in it fails, and a run that fails or is stopped leaves the previous WAV
+  and stems as they were.
 
 ### A software GPU
 
@@ -1496,7 +1521,8 @@ unchanged. `studio --json` prints one JSON line per event instead ([studio.md](s
   the lines any other command printed. `render`, `save`, `job`, `diff`, `check`, `undo` and
   `restore` give the object their [MCP tool](mcp.md) returns: `render` its `out`, `frames`,
   `seconds`, `encoder`, `probe` and the rest, with its `revision` and `host` (a chunk, a png job and
-  `--reuse` still print lines, in `log`); `save`, `undo` and `restore` the revision (`id`,
-  `label`, `files` as a count; `save` also the `links` it left out); `job` the job; `diff`
-  `added`, `removed`, `changed` and `patch`; `check` its report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
+  `--reuse` still print lines, in `log`; `--audio-only` gives `out`, `seconds`, `loudness`, `gainDb`,
+  `stems` and, for a job, `revision`); `save`, `undo` and `restore` the revision (`id`, `label`,
+  `files` as a count; `save` also the `links` it left out); `job` the job; `diff` `added`, `removed`,
+  `changed` and `patch`; `check` its report (`failures`, `times`, `previewVsFinal`…). `inspect --path a.b` gives only the
   value there.

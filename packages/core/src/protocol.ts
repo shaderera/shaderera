@@ -519,7 +519,7 @@ export type AudioClip = {
    * from a clock.
    */
   readonly pcm?: Pcm
-  /** Where the clip starts, in seconds of the composition. */
+  /** Where the clip starts, in seconds of the composition, to the nearest sample at 48 kHz. */
   readonly at: number
   /** Where to start reading in the file, in seconds. */
   readonly from?: number
