@@ -31,7 +31,10 @@ export type Mix = {
    * from the start, for an mp4 without an edit list (decision 0012).
    */
   encode(trim?: boolean): EncodeAudio | null
-  /** Writes the mix to `out` as 48 kHz 24-bit stereo PCM WAV, padded or cut to the window. */
+  /**
+   * Writes the mix to `out`, whatever its name, as 48 kHz 24-bit stereo PCM WAV, padded or cut to
+   * the window.
+   */
   wav(out: string): void
   /**
    * Writes one WAV per group into `dir` (`<group>.wav`, clips without one `ungrouped`), with the
@@ -290,7 +293,7 @@ const wavArgs = (clips: readonly Clip[], w: Window, out: string, gainDb?: number
   `${graph(clips, w.from, 0)}${tail(gainDb)}`,
   '-map',
   '[aout]',
-  ...['-ar', '48000', '-ac', '2', '-c:a', 'pcm_s24le', '-t', s(w.to - w.from), out],
+  ...['-ar', '48000', '-ac', '2', '-c:a', 'pcm_s24le', '-t', s(w.to - w.from), '-f', 'wav', out],
 ]
 
 /** The clips by `group` (clips without one are `ungrouped`), in the order groups first appear. */
