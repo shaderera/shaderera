@@ -5,16 +5,18 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join, relative, resolve } from 'node:path'
 import { frameTimes, type Json, type Manifest, type Range } from '@shaderera/core'
 import { checkManifest, paramDefaults, withVariant } from '@shaderera/core/host'
 import { shadereraVersion } from '../deliver/environment.ts'
 import { buildNode } from '../node/build.ts'
 import type { Child } from '../node/child.ts'
 import { type HostName, hostOf } from '../node/host-of.ts'
+import { outside } from '../node/inside.ts'
 import { jsonOf } from '../node/json.ts'
 import { hostOpener, openHosts } from '../node/open-host.ts'
 import type { Project } from '../node/project.ts'
@@ -28,6 +30,8 @@ import {
   releaseFrozen,
   revisionOf,
   save,
+  scan,
+  slash,
   writeAtomic,
 } from './revisions.ts'
 
@@ -279,6 +283,32 @@ export const effectiveParams = (
 }
 
 /**
+ * Adds to a failed build of the frozen copy at `dir` why it lacks a file it imports: the project
+ * reaches that file through a link, or outside its folder, and a revision holds neither (#871).
+ */
+const explainMissing = (root: string, dir: string, error: unknown) => {
+  const { errors = [] } = error as {
+    errors?: { code?: string; id?: string; exporter?: string }[]
+  }
+  const links: string[] = []
+  const why = errors.flatMap(({ code, id, exporter }) => {
+    if (code !== 'UNRESOLVED_IMPORT' || !id || !exporter?.startsWith('.')) return []
+    const from = join(root, relative(realpathSync.native(dir), dirname(id)))
+    const file = resolve(from, exporter.replace(/\?.*$/, ''))
+    if (outside(root, file)) return [`${exporter} is outside the project`]
+    // Names only: nothing is hashed.
+    if (links.length === 0) scan(root, { links }, (_, folder) => folder)
+    const path = slash(relative(root, file))
+    // Under a link, or a linked file imported without its extension.
+    const link = links.find((l) => `${path}/`.startsWith(`${l}/`) || l.startsWith(`${path}.`))
+    return link ? [`${exporter} is behind the link ${link}`] : []
+  })
+  if (why.length > 0)
+    (error as Error).message +=
+      `\n${why.join('; ')}. A revision holds the project's own files only: copy ${why.length > 1 ? 'them' : 'it'} into the project.`
+}
+
+/**
  * Builds a revision's frozen copy for Node and finds the installed packages it executes: what
  * the build imports, with what they depend on, and `webgpu` when installed (the Node host loads it
  * for a GPU source). It holds a use of the copy (releaseFrozen) only when it returns.
@@ -288,13 +318,16 @@ const frozenBuild = async (root: string, revision: string, variant: string | und
   try {
     const { manifest } = withVariant(manifestAt(root, revision), variant)
     const project: Project = { root: dir, manifest }
-    const built = await buildNode(project)
+    const built = await buildNode(project).catch((error) => {
+      explainMissing(root, dir, error)
+      throw error
+    })
     const { packages, missing } = installedPackages(dir, built.packages, ['webgpu'])
     if (missing.length > 0)
       throw new Error(
         `Revision ${revision} imports ${missing.join(', ')}, which ${missing.length > 1 ? 'are' : 'is'} not installed.`,
       )
-    return { project, entryFile: built.entryFile, packages }
+    return { project, entryFile: built.entryFile, unheld: built.unheld, packages }
   } catch (error) {
     releaseFrozen(root, revision)
     throw error

@@ -25,5 +25,9 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       `same files as revision ${r.id}${typeof v.label === 'string' ? '; label added' : '; nothing new to save'}`,
     )
   else console.log(`${r.id}  ${Object.keys(r.files).length} files${r.label ? `  ${r.label}` : ''}`)
+  if (r.links.length > 0)
+    console.error(
+      `links left out of the revision: ${r.links.join(', ')} (never followed: copy the files the film needs into the project)`,
+    )
   return 0
 }
