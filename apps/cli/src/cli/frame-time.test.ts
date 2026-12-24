@@ -142,6 +142,14 @@ test('the hint names the fast way to draw footage when the film has clips or a c
   assert.equal(footageFix({ ...none, canvas: true }), null)
   assert.match(frameTimeHint(drawing, { ...none, canvas: true }) ?? '', /returns a canvas layer/)
   assert.match(frameTimeHint(drawing, slow) ?? '', fix)
+  // In the Node host the canvas is drawn on the CPU (#867); footage is not faster in the browser's.
+  assert.match(
+    frameTimeHint(drawing, { ...none, canvas: true }, true) ?? '',
+    /on the CPU, so an idle GPU is expected\. --host browser .*returns a canvas layer/,
+  )
+  assert.match(frameTimeHint(drawing, slow, true) ?? '', /idle GPU is expected\. The film opens/)
+  assert.doesNotMatch(frameTimeHint(drawing, { ...none, canvas: true }) ?? '', /CPU/)
+  assert.equal(frameTimeHint(drawing, fast, true), frameTimeHint(drawing))
   assert.match(
     frameTimeHint(compositor, slow) ?? '',
     /fewer layers.*io\.video clips and returns a canvas layer/,

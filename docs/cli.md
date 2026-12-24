@@ -60,7 +60,8 @@ says that times start at 0.
   `review --out <dir>` puts each variant in `<dir>/<variant>/`.
 - **`--host node|browser`**: overrides the manifest's `host` for this run. A project with `dom`
   cannot be run with `--host node`. The browser host is not faster for footage: decoding 1080p
-  alone ran at 42 fps in it and 70 in Node.
+  alone ran at 42 fps in it and 70 in Node. It is often faster for a film drawn in Canvas2D, which
+  Chrome draws on the GPU and Node on the CPU ([Expensive films](guides/speed.md#expensive-films)).
 - **`--trusted`**: run the project without Node's permission model
   ([where project code runs](determinism.md#where-project-code-runs)). Given by the person running
   the command; a project cannot declare it.
@@ -660,10 +661,12 @@ audio: -23.0 LUFS, true peak -20.4 dBTP, range 0.0 LU
 ### Where the time went
 
 At its end a render says where each frame's time went: the wall time a frame; on the host, the
-film's own drawing (the source's `render` call less its waits on `io.video` frames), the
-compositor and readback (from the end of the render call until the frame's bytes are handed to
-the CLI: the layers composited, the frame read back from the GPU and sent over the pipe or POSTed),
-and the `io.video` waits; and whether the encoder kept up (it took each frame in at most a quarter
+film's own drawing (the source's `render` call less its waits on `io.video` frames; in the Node
+host also drawing its canvas layers, which Canvas2D there does on the CPU and puts off until the
+canvas is read, so an idle GPU is expected for such a film; in the browser host Chrome draws them
+later, so that part counts with the compositor), the compositor and readback (from the end of the
+render call until the frame's bytes are handed to the CLI: the layers composited, the frame read back
+from the GPU and sent over the pipe or POSTed), and the `io.video` waits; and whether the encoder kept up (it took each frame in at most a quarter
 of the time: idle) or set the pace (busy). With several hosts the host's figures are each host's,
 so they count once over the hosts. While the encoder is idle, the host's three over the hosts plus
 the time each frame waited on the encoder add up to the wall time a frame within a quarter of it:

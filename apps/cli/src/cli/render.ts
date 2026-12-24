@@ -1012,7 +1012,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     say(`host: ${JSON.stringify(host)}`)
     if (sound.time) {
       const line = frameTimeLine(sound.time)
-      const hint = frameTimeHint(sound.time, sound.drawn)
+      const hint = frameTimeHint(sound.time, sound.drawn, host.host === 'node')
       say(line)
       if (hint) say(hint)
       found({
