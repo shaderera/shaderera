@@ -18,7 +18,7 @@ const hdr10 = {
   dither: 'tpdf' as const,
 }
 
-test('an hdr10 check hashes P010, reports the light, and fails a frame past the peak', async () => {
+test('an hdr10 check compares P010, reports the light, and fails a frame past the peak', async () => {
   const film = memoryChild({ size, frame: boxFrame(64, 36), hdr: { hdr10, fps: 10 } })
   assert.equal(film.has.p010, true)
   assert.equal(film.has.yuv, false)

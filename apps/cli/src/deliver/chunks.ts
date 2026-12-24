@@ -10,7 +10,7 @@ import {
 } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { exportFrames, frameTimes } from '@shaderera/core'
-import { fpsFraction, type LightLevels } from '@shaderera/core/host'
+import { type FrameValues, fpsFraction, type LightLevels } from '@shaderera/core/host'
 import { ffmpegSink, type Input, requireFfmpeg, stallSeconds } from '../cli/ffmpeg.ts'
 import type { Child, HostIdentity } from '../node/child.ts'
 import { watchMemory } from '../node/host-memory.ts'
@@ -103,6 +103,10 @@ export const RAW = {
   p010: 'p010le',
   rgb10: 'x2bgr10le',
 } as const
+
+/** How an input format stores a frame's values, for the re-check that compares two renders of it. */
+export const valuesOf = (input: FrameInput): FrameValues =>
+  input === 'rgb10' ? 'rgb10' : input === 'rgba64' || input === 'p010' ? 'u16' : 'u8'
 
 /** Bytes of one frame in an input format. */
 export const frameBytes = (input: FrameInput, width: number, height: number) =>
@@ -349,6 +353,7 @@ const renderClaimed = async (
       },
       inspect: child.has.inspect ? (t, host) => (hosts[host] as Child).inspect(t) : undefined,
       sequential: Boolean(child.has.sequential),
+      values: valuesOf(plan.input),
       sink,
       onFrame: (i, n, t) => {
         memory.written(i, n, t)

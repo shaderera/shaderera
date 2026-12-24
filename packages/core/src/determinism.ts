@@ -1,5 +1,4 @@
 import { diffJson, type JsonChange } from './diff-json.ts'
-import { sha256 } from './hash.ts'
 import type { Json } from './protocol.ts'
 import { frameTimes } from './time.ts'
 
@@ -15,9 +14,71 @@ export type DeterminismFailure =
       readonly kind: 'pixels'
       readonly t: number
       readonly after: number | null
-      readonly first: string
-      readonly second: string
+      readonly diff: FrameDiff
     }
+
+/** How a frame's values are stored: bytes, 16-bit words, or three 10-bit values in a 32-bit word. */
+export type FrameValues = 'u8' | 'u16' | 'rgb10'
+
+/** How far two frames are apart: the values that differ, of how many, and the most, in steps of 255. */
+export type FrameDiff = { readonly values: number; readonly of: number; readonly max: number }
+
+/**
+ * The most a value may differ, in steps of 255, for two frames to be the same: less than anyone
+ * sees. A GPU's blending may round a value differently each time it draws (Chrome's Canvas2D: a few
+ * pixels a frame, by 1), and that is no reason to refuse a film.
+ */
+const UNSEEN = 2
+
+/** How `b` differs from `a` when a person could see it, or null when they are the same frame. */
+export const frameDiff = (
+  a: Uint8Array | Uint8ClampedArray,
+  b: Uint8Array | Uint8ClampedArray,
+  values: FrameValues = 'u8',
+): FrameDiff | null => {
+  const wide = values === 'u16' ? 2 : values === 'rgb10' ? 4 : 1
+  if (a.byteLength !== b.byteLength)
+    return {
+      values: Math.max(a.byteLength, b.byteLength) / wide,
+      of: b.byteLength / wide,
+      max: 255,
+    }
+  // A view of wider words needs an aligned offset.
+  const view = (p: Uint8Array | Uint8ClampedArray) => {
+    if (wide === 1) return p
+    const own = p.byteOffset % wide ? p.slice() : p
+    const at = [own.buffer, own.byteOffset, own.byteLength / wide] as const
+    return wide === 2 ? new Uint16Array(...at) : new Uint32Array(...at)
+  }
+  const [x, y] = [view(a), view(b)]
+  let count = 0
+  let max = 0
+  const see = (d: number) => {
+    if (d === 0) return
+    count++
+    if (d > max) max = d
+  }
+  for (let i = 0; i < x.length; i++) {
+    const [p, q] = [x[i] as number, y[i] as number]
+    if (p === q) continue
+    if (wide < 4) see(Math.abs(p - q))
+    else
+      for (const shift of [0, 10, 20])
+        see(Math.abs(((p >>> shift) & 1023) - ((q >>> shift) & 1023)))
+  }
+  const steps = (max * 255) / { u8: 255, u16: 65535, rgb10: 1023 }[values]
+  return steps <= UNSEEN ? null : { values: count, of: x.length * (wide === 4 ? 3 : 1), max: steps }
+}
+
+/** A difference in words: `12.50% of the values differ, by up to 84 of 255`. */
+export const describeDiff = (d: FrameDiff) =>
+  `${((100 * d.values) / d.of).toFixed(2)}% of the values differ, by up to ${Math.round(d.max)} of 255`
+
+/** The most bytes of frames a check holds at once to compare them with their second render. */
+const HELD = 256 * 2 ** 20
+
+/** How many frames of `bytes` each a check holds at once: at least 8, whatever their size. */
+export const heldFrames = (bytes: number) => Math.max(8, Math.floor(HELD / Math.max(1, bytes)))
 
 export type DeterminismReport = {
   readonly times: readonly number[]
@@ -55,12 +116,12 @@ type Probe = {
   inspect?: (t: number, host: number) => Promise<Json>
 }
 
-/** One visit to t: its pixel hash and its inspect JSON. */
-export type Visit = { hash: string; json?: Json }
+/** One visit to t: its pixels and its inspect JSON. */
+export type Visit = { pixels: Uint8Array | Uint8ClampedArray; json?: Json }
 
 /**
- * Visits each t of `first` again, in a seeded shuffled order, and reports each t whose pixel hash
- * or inspect JSON changed. With several `hosts` the visits are split between them and run at
+ * Visits each t of `first` again, in a seeded shuffled order, and reports each t whose pixels
+ * (frameDiff) or inspect JSON changed. With several `hosts` the visits are split between them and run at
  * once, evenly: a t is visited again on a host other than the one that first visited it (its
  * `host`, 0 when not given) where one has room, so the hosts must agree with each other too
  * (with 2 hosts at an even fps every t may have been host 0's: host 0 then takes back half).
@@ -76,6 +137,7 @@ export const revisit = async (
   o: Probe & {
     seed?: number
     hosts?: number
+    values?: FrameValues
     signal?: AbortSignal
     onVisit?: (done: number, total: number) => void
   },
@@ -111,9 +173,8 @@ export const revisit = async (
       const was = first.get(t) as Visit
       const pixels = await o.render(t, host)
       if (stopped) break
-      const hash = await sha256(pixels)
-      if (hash !== was.hash)
-        failures.push({ kind: 'pixels', t, after: before, first: was.hash, second: hash })
+      const diff = frameDiff(was.pixels, pixels, o.values)
+      if (diff) failures.push({ kind: 'pixels', t, after: before, diff })
       if (o.inspect) {
         const json = await o.inspect(t, host)
         if (stopped) break
@@ -138,19 +199,29 @@ export const revisit = async (
 }
 
 /**
- * Renders every t twice, in ascending order and then shuffled, and reports each t whose pixel
- * hash or inspect JSON differs between the two visits. Each visit renders t, then inspects it.
+ * Renders every t twice, in ascending order and then shuffled, and reports each t whose pixels or
+ * inspect JSON differ between the two visits. Each visit renders t, then inspects it. When the
+ * frames are too large to hold at once (heldFrames), the times are taken in turns, each spread over
+ * the whole range.
  */
 export const checkDeterminism = async (
-  o: Probe & { times: readonly number[]; seed?: number },
+  o: Probe & { times: readonly number[]; seed?: number; values?: FrameValues },
 ): Promise<DeterminismReport> => {
   const times = [...o.times].sort((a, b) => a - b)
-  const first = new Map<number, Visit>()
-  for (const t of times) {
-    const hash = await sha256(await o.render(t, 0))
-    first.set(t, { hash, json: o.inspect ? await o.inspect(t, 0) : undefined })
+  let turns = 1
+  for (let turn = 0; turn < turns; turn++) {
+    const first = new Map<number, Visit>()
+    for (let i = turn; i < times.length; i += turns) {
+      const t = times[i] as number
+      const pixels = await o.render(t, 0)
+      // The first frame says how large they are.
+      if (turn === 0 && i === 0) turns = Math.ceil(times.length / heldFrames(pixels.byteLength))
+      first.set(t, { pixels, json: o.inspect ? await o.inspect(t, 0) : undefined })
+    }
+    const failures = await revisit(first, o)
+    if (failures.length > 0) return { times, failures }
   }
-  return { times, failures: await revisit(first, o) }
+  return { times, failures: [] }
 }
 
 /** `count` of the items: the first, the last and seeded picks between, in their order. */

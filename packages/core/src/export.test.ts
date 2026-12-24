@@ -2,7 +2,6 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import type { DeterminismFailure } from './determinism.ts'
 import { exportFrames, NotDeterministic } from './export.ts'
-import { sha256 } from './hash.ts'
 
 const recorder = () => {
   const log: string[] = []
@@ -75,6 +74,44 @@ test('exportFrames refuses a source whose frames depend on what came before, and
   )
   assert.equal(log.length, 11)
   assert.equal(log.at(-1), 'abort')
+})
+
+test('exportFrames passes frames that differ by less than anyone sees, though the sink took their buffers', async () => {
+  let call = 0
+  const { log, sink } = recorder()
+  await exportFrames({
+    fps: 1,
+    from: 0,
+    to: 4,
+    render: async (t) => new Uint8Array([100 + t + (call++ > 3 ? 1 : 0)]),
+    sink: {
+      ...sink,
+      write: async (p) => {
+        await sink.write(p as Uint8Array)
+        structuredClone(p.buffer, { transfer: [p.buffer as ArrayBuffer] })
+      },
+    },
+  })
+  assert.deepEqual(log, ['w100', 'w101', 'w102', 'w103', 'end'])
+})
+
+test('exportFrames re-checks as many frames as it can hold, spread over the film', async () => {
+  const big = new Uint8Array(32 * 2 ** 20)
+  const rendered: number[] = []
+  await exportFrames({
+    fps: 1,
+    from: 0,
+    to: 15,
+    render: async (t) => {
+      rendered.push(t)
+      return big
+    },
+    sink: { write: async () => {}, end: async () => {} },
+  })
+  assert.deepEqual(
+    rendered.slice(15).sort((a, b) => a - b),
+    [0, 2, 4, 6, 8, 10, 12, 14],
+  )
 })
 
 test('exportFrames compares inspect on the frames it renders again', async () => {
@@ -250,7 +287,7 @@ test('exportFrames catches pixels a host carries from frame to frame, naming the
       hosts: 2,
       ahead: 4,
       render: async (t, host) => {
-        const out = new Uint8Array([last[host] as number])
+        const out = new Uint8Array([((last[host] as number) + 1) * 20])
         last[host] = t
         return out
       },
@@ -266,7 +303,10 @@ test('exportFrames catches pixels a host carries from frame to frame, naming the
   // Each `after` is the frame the same host rendered just before: the one its pixels carried.
   for (const f of failures) {
     assert.equal(f.kind, 'pixels')
-    if (f.kind === 'pixels') assert.equal(f.second, await sha256(new Uint8Array([f.after ?? -1])))
+    // The first pass went round the 2 hosts, so a frame came after the one 2 before it, or none.
+    const was = Math.max(0, f.t - 1) * 20
+    if (f.kind === 'pixels')
+      assert.equal(f.diff.max, Math.abs(((f.after ?? -1) + 1) * 20 - (f.t < 2 ? 0 : was)))
   }
 })
 

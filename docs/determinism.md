@@ -8,8 +8,10 @@ at the end.
 ## The rule
 
 The same project, params, seed, `t` and size, at `intent: 'final'`, give the same `inspect` JSON
-and the same pixels, whatever was rendered before. Exactly, on one host on one machine; across
-hosts and GPUs only within a tolerance ([below](#across-hosts-and-gpus)).
+and the same frame, whatever was rendered before. The same frame is one a person cannot tell apart:
+no value differs by more than 2 steps of 255. A GPU may round a blend differently each time it
+draws, and that is no fault of the film. `inspect` JSON is compared exactly. Across hosts and GPUs
+frames differ more ([below](#across-hosts-and-gpus)).
 
 ## Frame, time, fps, seed
 
@@ -29,12 +31,13 @@ hosts and GPUs only within a tolerance ([below](#across-hosts-and-gpus)).
 
 1. **Picks times.** `--samples` frame-aligned timestamps (default 50; 20 over MCP): frame 0, the
    last frame, and seeded picks between.
-2. **First pass, ascending.** For each `t`: `render(t, final)`, composited, and the SHA-256 of
-   the RGBA bytes; then `inspect(t)` (if the source has it).
+2. **First pass, ascending.** For each `t`: `render(t, final)`, composited; then `inspect(t)` (if
+   the source has it). The pixels are kept for the comparison, 256 MB of them at most: times whose
+   frames need more are checked in turns, each spread over the whole film.
 3. **Second pass, shuffled** with a seeded PRNG (`--seed`, default 1; never the same order as the
    first). Each `t` is now reached after a different `t`.
-4. **Compares.** Any `inspect` difference is reported by `diffJson` path; any hash difference as
-   two hashes.
+4. **Compares.** Any `inspect` difference is reported by `diffJson` path; pixels that differ by more
+   than 2 steps of 255 as the share of values that differ and the most any does.
 5. **Preview vs final** at three of the times: mean and max channel difference. Reported, not
    failed.
 
@@ -45,7 +48,7 @@ the usual causes, and exits 1:
 ```
 ✗ not deterministic: differs at t=2 (frame 60), the first difference found; check stops there
   ✗ t=2 after t=3.9, inspect: title.opacity
-  ✗ t=2 after t=3.9, pixels: <first 12 hex> != <first 12 hex>
+  ✗ t=2 after t=3.9, pixels: 75.00% of the values differ, by up to 200 of 255
   Usually Math.random, Date.now or state carried between frames: use host.seed and derive everything from t. See docs/determinism.md.
 ```
 
@@ -60,7 +63,7 @@ one rendered before it:
 
 ```
 $ shaderera render
-shaderera: Not exported: the source is not deterministic (t=0 after t=0.9: pixels).
+shaderera: Not exported: the source is not deterministic (t=0 after t=0.9: pixels, 75.00% of the values differ, by up to 200 of 255).
 ```
 
 (A captured run on `apps/cli/src/cli/fixtures/stateful`, whose picture counts the frames rendered
@@ -70,7 +73,9 @@ time it was written. For a source that renders any t, the gate costs one render 
 whole film in two orders. The grid is the film's, not the export's: the whole film and the chunk of
 a plan that hold a window (`render --from/--to`) re-check every frame the window re-checks, so the
 two never disagree about a frame because one of them did not look at it. A window shorter than a
-second may hold no frame of the grid. An export spread over several hosts (`render --workers`, a
+second may hold no frame of the grid. The frames are kept until they are compared, 256 MB of them at
+most (about 85 frames of 1080p, 20 of 4K, for an mp4): a longer film re-checks that many of the grid,
+spread evenly. An export spread over several hosts (`render --workers`, a
 chunk) sends the frames round the hosts, and splits the re-check evenly between them, run at once: a
 frame is rendered again on a host other than the one that first rendered it, and each host shuffles
 its own share. So the hosts must agree with each other, not only with themselves (with 2 hosts at an
@@ -223,12 +228,13 @@ A host with a GPU composites on it: the browser host, and the Node host of a pro
 `webgpu`. It works in floats, so a byte may differ by 1–2 from the CPU's `over`. Without a GPU,
 the Node host composites with Skia, or with JS `over` where a layer has depth. For an mp4 the GPU
 host mattes the frame over black and converts it to Y'CbCr 4:2:0 (BT.709 matrix, limited range)
-itself; the export's determinism hashes are then taken on those bytes.
+itself; the export's re-check then compares those bytes.
 
 ## Across hosts and GPUs
 
-Equality is exact (SHA-256 of the RGBA frame) **within one host on one machine**: same host kind,
-browser build, GPU and driver. So `check` is exact within one host. **Export a film from one
+Frames are the same, to 2 steps of 255, **within one host on one machine**: same host kind,
+browser build, GPU and driver. Most films repeat byte for byte there; what a GPU blends (Canvas2D in
+Chrome, multisampled edges) may not, so do not compare two renders by a hash. **Export a film from one
 host**: do not cut frames from the browser into a Node export, or compare them expecting equality.
 
 Canvas2D layout is portable and its pixels are not: shaping, fallback and line breaks match

@@ -215,6 +215,7 @@ export const exportFinishing = async (
       render: async (t) => (await child.render(t, 'final', bits === 16 ? 'rgba64' : 'rgba')).pixels,
       inspect: child.has.inspect ? (t) => child.inspect(t) : undefined,
       sequential: Boolean(child.has.sequential),
+      values: bits === 16 ? 'u16' : 'u8',
       sink,
       skip: Math.max(0, kept - preroll.frames),
       onFrame: o.onFrame && ((i, n) => o.onFrame?.(i, n)),

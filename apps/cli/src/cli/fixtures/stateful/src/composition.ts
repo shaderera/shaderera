@@ -5,7 +5,7 @@ export default () => {
     async render(t: number) {
       console.log(`rendering ${t}`)
       calls += 1
-      return { color: new Uint8Array(64 * 36 * 4).fill(calls), alpha: 'opaque' as const }
+      return { color: new Uint8Array(64 * 36 * 4).fill(calls * 20), alpha: 'opaque' as const }
     },
   }
 }
