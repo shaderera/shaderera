@@ -1,6 +1,7 @@
 import { findProject } from '../node/project.ts'
 import { briefRevision, save } from '../project/revisions.ts'
 import { parse } from './args.ts'
+import { noteLinks } from './linked.ts'
 
 /**
  * `shaderera save [--label text] [--note text] [--json]`: saves the project as a revision. `--json`
@@ -25,5 +26,6 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       `same files as revision ${r.id}${typeof v.label === 'string' ? '; label added' : '; nothing new to save'}`,
     )
   else console.log(`${r.id}  ${Object.keys(r.files).length} files${r.label ? `  ${r.label}` : ''}`)
+  noteLinks(r.links)
   return 0
 }

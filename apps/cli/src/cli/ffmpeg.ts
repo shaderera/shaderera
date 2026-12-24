@@ -930,7 +930,7 @@ export type Probe = {
     width: number
     height: number
     fps: number
-    /** Frames in the file, from its index (`nb_frames`); absent when the container has none. */
+    /** Frames in the file, from its index (`nb_frames`), or counted when it has none (an mkv). */
     frames?: number
     bitrate?: number
     color?: { matrix?: string; primaries?: string; transfer?: string; range?: string }
@@ -1037,6 +1037,19 @@ export const seiOf = (file: string): NonNullable<Hdr10Probe['sei']> => {
   }
 }
 
+/** The packets of a file's picture, one per frame. It reads the whole file. */
+const packetsOf = (file: string) =>
+  Number(
+    spawnSync(
+      'ffprobe',
+      [
+        ...['-v', 'error', '-select_streams', 'v:0', '-count_packets'],
+        ...['-show_entries', 'stream=nb_read_packets', '-of', 'default=nw=1:nk=1', file],
+      ],
+      { encoding: 'utf8' },
+    ).stdout,
+  )
+
 /** Probes a rendered file with ffprobe; throws when ffprobe cannot read it. */
 export const probe = (file: string): Probe => {
   const r = spawnSync(
@@ -1050,6 +1063,8 @@ export const probe = (file: string): Probe => {
   const v = j.streams.find((x) => x.codec_type === 'video')
   const a = j.streams.find((x) => x.codec_type === 'audio')
   const num = (x: unknown) => (x === undefined ? undefined : Number(x))
+  // Matroska keeps a tag's name in capitals.
+  const revision = j.format.tags?.shaderera_revision ?? j.format.tags?.SHADERERA_REVISION
   return {
     container: String(j.format.format_name),
     bytes: Number(j.format.size),
@@ -1064,7 +1079,7 @@ export const probe = (file: string): Probe => {
             width: Number(v.width),
             height: Number(v.height),
             fps: ratio(v.avg_frame_rate),
-            ...(v.nb_frames ? { frames: Number(v.nb_frames) } : {}),
+            frames: v.nb_frames ? Number(v.nb_frames) : packetsOf(file),
             ...(v.bit_rate ? { bitrate: num(v.bit_rate) } : {}),
             color: {
               ...(v.color_space ? { matrix: String(v.color_space) } : {}),
@@ -1095,9 +1110,7 @@ export const probe = (file: string): Probe => {
         }
       : {}),
     editList: hasEditList(file),
-    ...(j.format.tags?.shaderera_revision
-      ? { revision: String(j.format.tags.shaderera_revision) }
-      : {}),
+    ...(revision ? { revision: String(revision) } : {}),
   }
 }
 

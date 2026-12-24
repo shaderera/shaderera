@@ -6,7 +6,7 @@ import { retriesOf } from '../node/retry.ts'
 import { openJob, videoOptionsOf } from '../project/jobs.ts'
 import { childOptions, parse } from './args.ts'
 import { loudnessLine, probeLine } from './ffmpeg.ts'
-import { crfOf, exportVideo, extensionOf, lightLine } from './render.ts'
+import { checkOut, crfOf, exportVideo, extensionOf, lightLine } from './render.ts'
 
 /**
  * `shaderera assemble --plan <dir> [--out file] [--mixed-hosts] [--no-audio] [--loudness=LUFS]
@@ -36,11 +36,12 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   const plan = readPlan(dir)
   const { root } = await findProject(typeof v.root === 'string' ? v.root : process.cwd())
   const job = assembledJob(root, plan, typeof v.job === 'string' ? v.job : undefined)
+  const video = videoOptionsOf(job.delivery)
+  if (typeof v.out === 'string') checkOut(v.out, video, job.range === 'hdr10')
   const records = checkChunks(plan, dir, v['mixed-hosts'] === true)
   const { project, child } = await openJob(root, job, childOptions(v))
   try {
     if (job.id !== plan.jobId) assembledInput(plan, job, child)
-    const video = videoOptionsOf(job.delivery)
     const loudness = v.loudness === undefined ? undefined : Number(v.loudness)
     const done = await exportVideo(project, child, {
       ...video,

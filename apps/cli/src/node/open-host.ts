@@ -37,7 +37,9 @@ export type HostOptions = {
 export const hostOpener = async (
   host: HostName,
   project: Project,
-  o: HostOptions & { build: () => Promise<{ project: Project; entryFile: string }> },
+  o: HostOptions & {
+    build: () => Promise<{ project: Project; entryFile: string; unheld?: string[] }>
+  },
 ): Promise<() => Promise<Child>> => {
   const common = {
     params: o.params,
@@ -63,6 +65,7 @@ export const hostOpener = async (
     openChild(sized, {
       ...common,
       entryFile: built.entryFile,
+      ...(built.unheld ? { unheld: built.unheld } : {}),
       trusted: o.trusted === true,
       ...(o.size ? { resized: true } : {}),
     })
