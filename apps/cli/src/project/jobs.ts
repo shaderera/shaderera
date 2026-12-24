@@ -283,26 +283,35 @@ export const effectiveParams = (
 }
 
 /**
- * Adds to a failed build of the frozen copy at `dir` why it lacks a file it imports: the project
- * reaches that file through a link, or outside its folder, and a revision holds neither (#871).
+ * Adds to a failed build of the frozen copy `copy` why it lacks its entry or DOM, or a file they
+ * import: the project reaches that file through a link, or outside its folder, and a revision holds
+ * neither (#871).
  */
-const explainMissing = (root: string, dir: string, error: unknown) => {
+const explainMissing = (root: string, copy: Project, error: unknown) => {
   const { errors = [] } = error as {
     errors?: { code?: string; id?: string; exporter?: string }[]
   }
   const links: string[] = []
-  const why = errors.flatMap(({ code, id, exporter }) => {
+  // Which entry it was, the error says only in words: each one behind a link is missing.
+  const { entry, dom } = copy.manifest
+  const missing = errors.flatMap(({ code, id, exporter }) => {
+    if (code === 'UNRESOLVED_ENTRY')
+      return [entry, ...(dom ? [dom] : [])].map((name) => ({ name, from: root }))
     if (code !== 'UNRESOLVED_IMPORT' || !id || !exporter?.startsWith('.')) return []
-    const from = join(root, relative(realpathSync.native(dir), dirname(id)))
-    const file = resolve(from, exporter.replace(/\?.*$/, ''))
-    if (outside(root, file)) return [`${exporter} is outside the project`]
+    const from = join(root, relative(realpathSync.native(copy.root), dirname(id)))
+    return [{ name: exporter, from }]
+  })
+  const reasons = missing.flatMap(({ name, from }) => {
+    const file = resolve(from, name.replace(/\?.*$/, ''))
+    if (outside(root, file)) return [`${name} is outside the project`]
     // Names only: nothing is hashed.
     if (links.length === 0) scan(root, { links }, (_, folder) => folder)
     const path = slash(relative(root, file))
     // Under a link, or a linked file imported without its extension.
     const link = links.find((l) => `${path}/`.startsWith(`${l}/`) || l.startsWith(`${path}.`))
-    return link ? [`${exporter} is behind the link ${link}`] : []
+    return link ? [`${name} is behind the link ${link}`] : []
   })
+  const why = [...new Set(reasons)]
   if (why.length > 0)
     (error as Error).message +=
       `\n${why.join('; ')}. A revision holds the project's own files only: copy ${why.length > 1 ? 'them' : 'it'} into the project.`
@@ -319,7 +328,7 @@ const frozenBuild = async (root: string, revision: string, variant: string | und
     const { manifest } = withVariant(manifestAt(root, revision), variant)
     const project: Project = { root: dir, manifest }
     const built = await buildNode(project).catch((error) => {
-      explainMissing(root, dir, error)
+      explainMissing(root, project, error)
       throw error
     })
     const { packages, missing } = installedPackages(dir, built.packages, ['webgpu'])
@@ -390,16 +399,19 @@ export const createJob = async (
     to?: number
     delivery?: Partial<Delivery>
     replace?: boolean
+    /**
+     * Given what the film may use and the revision does not hold, once its frozen copy built: the
+     * links left out of the working tree saved here, and the modules drawn from elsewhere.
+     */
+    onLeftOut?: (left: { links: readonly string[]; unheld: readonly string[] }) => void
   },
 ): Promise<Job> => {
   if (o.name !== undefined && !/^[\w.-]+$/.test(o.name))
     throw new Error(`A job name is letters, digits, . _ -: ${o.name}`)
   // `<name>.host.json` is a job's host pin.
   if (o.name?.endsWith('.host')) throw new Error(`A job name does not end in .host: ${o.name}`)
-  const revision =
-    o.revision === undefined
-      ? save(root, { by: o.by, label: o.label }).id
-      : revisionOf(root, o.revision)
+  const saved = o.revision === undefined ? save(root, { by: o.by, label: o.label }) : undefined
+  const revision = saved?.id ?? revisionOf(root, o.revision as string)
   const declared = manifestAt(root, revision)
   const { manifest, params: variantParams } = withVariant(declared, o.variant)
   const params = effectiveParams(manifest, variantParams, o.params)
@@ -414,8 +426,9 @@ export const createJob = async (
   const lock = LOCKS.find((l) => files[l])
   const bakes = pinBakes(root, declared, revision, files)
   // Built only to find the packages: the copy goes unless a render is using it.
-  const { packages } = await frozenBuild(root, revision, o.variant)
+  const { packages, unheld } = await frozenBuild(root, revision, o.variant)
   releaseFrozen(root, revision)
+  o.onLeftOut?.({ links: saved?.links ?? [], unheld })
   const frozen = {
     shaderera: 'job/3' as const,
     revision,
