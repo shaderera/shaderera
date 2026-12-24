@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
-import { basename, dirname, join, resolve } from 'node:path'
+import { basename, dirname, extname, join, resolve } from 'node:path'
 import {
   exportFrames,
   frameTimes,
@@ -106,6 +106,25 @@ export type VideoOptions = {
 
 /** The file name extension of a codec's container. */
 export const extensionOf = (codec: Codec = 'h264') => (codec === 'h264' ? '.mp4' : '.mov')
+
+/**
+ * Refuses an `--out` whose extension the film's codec has no file for, before anything opens (#873):
+ * containerOf would write its own container under any other name. The extensions are the ones
+ * ffmpeg 9.0 writes whole. An mkv has no `hvc1` tag for HDR10's HEVC, and without an edit list it
+ * still skips the AAC priming the mix was trimmed by, so its sound comes 21 ms early.
+ */
+export const checkOut = (out: string, o: VideoOptions, hdr10 = false) => {
+  const prores = (o.codec ?? 'h264') !== 'h264'
+  const mkv = prores || (!hdr10 && o.editList !== false)
+  const names = [...(prores ? [] : ['.mp4', '.m4v']), '.mov', ...(mkv ? ['.mkv'] : [])]
+  if (names.includes(extname(out).toLowerCase())) return
+  const film = prores ? 'a ProRes film' : hdr10 ? 'an HDR10 HEVC film' : 'an H.264 film'
+  const listed = `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
+  const stem = out.replace(/\.[^./\\]*$/, '').replace(/(^|[/\\])$/, '$1film')
+  throw new Error(
+    `--out ${out}: ${film}${o.editList === false ? ' without an edit list' : ''} is a ${listed} file. Write --out ${stem}${extensionOf(o.codec)}.`,
+  )
+}
 
 /**
  * What a default file name adds for a window that is not the whole film (#466): its seconds, so
@@ -795,6 +814,9 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     throw new Error(
       `Job ${job.name} renders in the ${job.host} host; make a new job for --host ${v.host}.`,
     )
+  // A png job's --out is its folder.
+  if (typeof v.out === 'string' && delivery.format !== 'png')
+    checkOut(v.out, video, job ? job.range === 'hdr10' : v.hdr10)
   const num = (x: unknown) => (x === undefined ? undefined : Number(x))
   // --from and --to, refused before anything opens when they are not seconds.
   const [from, to] = [v.from, v.to].map((x) => (x === undefined ? undefined : timesOf([x])[0]))
