@@ -70,7 +70,7 @@ test("--out has an extension its codec's file can have, and the refusal gives a 
       else assert.throws(() => checkOut(`out/e${ext}`, video, hdr10), /^Error: --out out\/e/)
   assert.throws(
     () => checkOut('out/e.wav', {}),
-    /^Error: --out out\/e\.wav: an H\.264 film is a \.mp4, \.m4v, \.mov or \.mkv file\. Write --out out\/e\.mp4\.$/,
+    /^Error: --out out\/e\.wav: an H\.264 film is a \.mp4, \.m4v, \.mov or \.mkv file\. Write --out out\/e\.mp4, or render the sound alone with render --audio-only\.$/,
   )
   assert.throws(
     () => checkOut('out/e.mp4', { codec: 'prores-hq' }),

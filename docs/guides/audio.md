@@ -20,6 +20,9 @@ is what the engine does with sound.
   renders a bed of a minute or more to an `.m4a` once, and the film refuses that file when the
   code, the seed or the duration that made it change. The instruments, the notes and the mix are
   the film's own code.
+- While the sound is being made, `npx shaderera render --audio-only --stems` writes the mix and one
+  WAV per `group` to `out/` with no frame drawn, and reports the loudness. `--from` and `--to` take
+  a part of the film.
 - Times taken from music come from measuring the exact file that plays: tempo, beats, onsets and
   band energy (the `audio-beat-clock` plugin measures and keys them). Listen to check the tempo: a measured
   BPM can be a ratio of the real one.

@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { availableParallelism } from 'node:os'
 import { basename, dirname, extname, join, resolve } from 'node:path'
+import { setTimeout as sleep } from 'node:timers/promises'
 import {
   exportFrames,
   frameTimes,
@@ -77,7 +78,7 @@ import {
 } from './ffmpeg.ts'
 import { EXIT, found } from './findings.ts'
 import { drawnOn, type FrameTime, frameTime, frameTimeHint, frameTimeLine } from './frame-time.ts'
-import { openMix } from './mix.ts'
+import { mixWav, openMix } from './mix.ts'
 import { blackFrame, fileTimecode, prerollOf, prerollTimes, writePreroll } from './preroll.ts'
 import { stoppable, stopRenders } from './render-stop.ts'
 
@@ -120,11 +121,14 @@ export const checkOut = (out: string, o: VideoOptions, hdr10 = false) => {
   if (names.includes(extname(out).toLowerCase())) return
   const film = prores ? 'a ProRes film' : hdr10 ? 'an HDR10 HEVC film' : 'an H.264 film'
   const listed = `${names.slice(0, -1).join(', ')} or ${names.at(-1)}`
-  const stem = out.replace(/\.[^./\\]*$/, '').replace(/(^|[/\\])$/, '$1film')
   throw new Error(
-    `--out ${out}: ${film}${o.editList === false ? ' without an edit list' : ''} is a ${listed} file. Write --out ${stem}${extensionOf(o.codec)}.`,
+    `--out ${out}: ${film}${o.editList === false ? ' without an edit list' : ''} is a ${listed} file. Write --out ${named(out, extensionOf(o.codec))}${extname(out).toLowerCase() === '.wav' ? ', or render the sound alone with render --audio-only' : ''}.`,
   )
 }
+
+/** `out` with another extension: the name a refusal gives. */
+const named = (out: string, ext: string) =>
+  `${out.replace(/\.[^./\\]*$/, '').replace(/(^|[/\\])$/, '$1film')}${ext}`
 
 /**
  * What a default file name adds for a window that is not the whole film (#466): its seconds, so
@@ -132,6 +136,29 @@ export const checkOut = (out: string, o: VideoOptions, hdr10 = false) => {
  */
 export const windowParts = (from: number, to: number, duration: number): string[] =>
   from <= 0 && to >= duration ? [] : [from.toFixed(1), to.toFixed(1)]
+
+/**
+ * The file an export writes: `out`, or `out/<the project's name>[-<name>…][-<window>]<ext>`. Refused
+ * in the project but not in out/: anywhere else there, it would be saved into every later revision.
+ */
+const fileOf = (
+  { root, manifest }: Project,
+  o: { out?: string; name?: readonly string[]; from: number; to: number },
+  ext: string,
+): string => {
+  const out = o.out
+    ? resolve(root, o.out)
+    : join(
+        root,
+        'out',
+        `${[basename(root), ...(o.name ?? []), ...windowParts(o.from, o.to, manifest.duration)].join('-')}${ext}`,
+      )
+  if (!outside(root, out) && outside(join(root, 'out'), out))
+    throw new Error(
+      `${out} is in the project but not in out/: render to out/ or outside the project, since every other file in it is saved into each revision.`,
+    )
+  return out
+}
 
 /** Checks options given on the command line or in a job, before anything renders. */
 export const checkVideoOptions = (o: VideoOptions) => {
@@ -162,7 +189,7 @@ export const checkVideoOptions = (o: VideoOptions) => {
  * (`<out>.<pid>.chunks/`, removed after) and are encoded once from it, as `assemble` encodes a plan.
  */
 const exportOnce = async (
-  { root, manifest }: Project,
+  project: Project,
   child: Child,
   o: VideoOptions & {
     from?: number
@@ -242,6 +269,7 @@ const exportOnce = async (
   drawn?: Drawn
 }> => {
   checkVideoOptions(o)
+  const { root, manifest } = project
   const codec = o.codec ?? 'h264'
   const prores = codec !== 'h264'
   // The hosts render hdr10, or the frames rendered already are an hdr10 render's.
@@ -283,18 +311,7 @@ const exportOnce = async (
   // A declared preroll comes before `from`: the file, its sound and its captions start at `head`.
   const preroll = prerollOf(manifest)
   const head = from - preroll.seconds
-  const out = o.out
-    ? resolve(root, o.out)
-    : join(
-        root,
-        'out',
-        `${[basename(root), ...(o.name ?? []), ...windowParts(from, to, manifest.duration)].join('-')}${extensionOf(codec)}`,
-      )
-  // Anywhere else in the project, the film would be saved into every later revision.
-  if (!outside(root, out) && outside(join(root, 'out'), out))
-    throw new Error(
-      `${out} is in the project but not in out/: render to out/ or outside the project, since every other file in it is saved into each revision.`,
-    )
+  const out = fileOf(project, { out: o.out, name: o.name, from, to }, extensionOf(codec))
   mkdirSync(dirname(out), { recursive: true })
   // Named by the process: two renders to one out never write one file or remove each other's.
   const partial = `${out}.${process.pid}.partial`
@@ -557,6 +574,80 @@ const exportOnce = async (
   }
 }
 
+/**
+ * The film's sound alone (`render --audio-only`): the mix as the WAV a png job's `audio.wav` is
+ * (mixWav), over the window a video of it has, the preroll included, so its stems are the bytes
+ * `render --stems` writes. No frame is drawn. The files are written under other names and moved into
+ * place once whole, so a run that fails, is stopped, or finds no sound leaves the previous ones.
+ */
+const exportSound = async (
+  project: Project,
+  child: Child,
+  o: {
+    from?: number
+    to?: number
+    out?: string
+    name?: readonly string[]
+    stems: boolean
+    loudness?: number
+    signal: AbortSignal
+  },
+) => {
+  const start = performance.now()
+  const { from = 0, to = project.manifest.duration, signal } = o
+  const window = { from: from - prerollOf(project.manifest).seconds, to }
+  const out = fileOf(project, { out: o.out, name: o.name, from, to }, '.wav')
+  const stems = out.replace(/\.[^./\\]+$/, '.stems')
+  // A film can compute its sound for minutes: a stop does not wait for it.
+  signal.throwIfAborted()
+  const stopped = new Promise<never>((_, reject) =>
+    signal.addEventListener('abort', () => reject(signal.reason), { once: true }),
+  )
+  const clips = (await Promise.race([child.audio(), stopped])) ?? []
+  mkdirSync(dirname(out), { recursive: true })
+  const made = { wav: `${out}.${process.pid}.partial`, stems: `${stems}.${process.pid}.partial` }
+  for (const f of [out, stems]) removePartials(f, '.partial')
+  try {
+    let mixed: ReturnType<typeof mixWav>
+    try {
+      mixed = mixWav(project.root, clips, window, {
+        out: made.wav,
+        ...(o.stems ? { stems: made.stems } : {}),
+        ...(o.loudness === undefined ? {} : { loudness: o.loudness }),
+      })
+    } finally {
+      // ffmpeg held this process: a stop asked meanwhile is heard now, before anything is replaced,
+      // and is the reason when Ctrl-C ended ffmpeg too.
+      await sleep(50)
+      signal.throwIfAborted()
+    }
+    if (mixed.clips.length === 0 || mixed.loudness?.truePeak === Number.NEGATIVE_INFINITY)
+      throw new Error(`The film makes no sound from ${from} to ${to} s: nothing was written.`)
+    for (const [whole, file] of [[made.wav, out], ...(o.stems ? [[made.stems, stems]] : [])] as [
+      string,
+      string,
+    ][])
+      try {
+        if (file === stems) rmSync(file, { recursive: true, force: true })
+        renameSync(whole, file)
+      } catch (error) {
+        throw new Error(
+          `${file} could not be replaced (${(error as NodeJS.ErrnoException).code}): is it open in another program? Close it and render the sound again.`,
+        )
+      }
+    const { loudness, gainDb } = mixed
+    return {
+      out,
+      seconds: (performance.now() - start) / 1000,
+      loudness,
+      ...(gainDb === undefined ? {} : { gainDb }),
+      ...(mixed.stems ? { stems: mixed.stems.map((f) => join(stems, basename(f))) } : {}),
+    }
+  } finally {
+    for (const f of Object.values(made)) rmSync(f, { recursive: true, force: true })
+  }
+}
+
 /** Starts every host's profile again; false when one cannot (its figures are then left out). */
 const resetProfiles = (hosts: readonly Child[]) =>
   Promise.all(hosts.map((h) => h.profile(true))).then(
@@ -704,6 +795,7 @@ const prerollLight = async (
  * (`shaderera job --hdr10`). --retries: a frame a host failed transiently (crashed, timed out, lost its
  * device) is rendered again on a reopened host, and a transient encoder failure encodes again,
  * up to n times each, with backoff (none by default).
+ * --audio-only: the mix alone, as a WAV (exportSound): no frame drawn, no revision saved, one host.
  * --no-audio: no audio stream (or audio.wav), whatever the source's clips. --loudness: bring the
  * mix to that integrated loudness by one constant gain; the true peak is reported, never limited. --workers: how many hosts
  * render frames at once (defaultWorkers; 1 for a sequential source). --encoder (ENCODERS, or x265
@@ -733,6 +825,30 @@ export const crfOf = (value: string | undefined): number | undefined => {
   return Number(value)
 }
 
+/** Refuses the flags of `render` that contradict --audio-only, or are about frames alone. */
+const checkAudioOnly = (v: { [flag: string]: unknown }) => {
+  const picture = ['crf', 'encoder', 'hdr10', 'draft', 'workers', 'retries', 'force']
+  const groups: [string, string[]][] = [
+    ['it leaves that sound out', ['no-audio']],
+    ["for a plan's frames: the sound is mixed whole", ['chunk', 'plan', 'reuse', 'changed', 'fix']],
+    [
+      'for the picture',
+      [...picture, ...Object.keys(DELIVERY_FLAGS).filter((flag) => flag !== 'stems')],
+    ],
+  ]
+  for (const [why, flags] of groups) {
+    const given = flags.filter((flag) => v[flag] !== undefined).map((flag) => `--${flag}`)
+    if (given.length > 0)
+      throw new Error(
+        `--audio-only writes the film's sound alone: remove ${given.join(', ')} (${why}).`,
+      )
+  }
+  if (typeof v.out === 'string' && extname(v.out).toLowerCase() !== '.wav')
+    throw new Error(
+      `--out ${v.out}: the sound alone is a .wav file. Write --out ${named(v.out, '.wav')}.`,
+    )
+}
+
 export const run = async (argv: readonly string[]): Promise<number> => {
   // `--draft [height]`: a flag whose value may be left out, which parseArgs cannot read.
   const drafted = draftArgs(argv)
@@ -748,6 +864,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       workers: { type: 'string' },
       encoder: { type: 'string' },
       'no-audio': { type: 'boolean' },
+      'audio-only': { type: 'boolean' },
       chunk: { type: 'string' },
       plan: { type: 'string' },
       reuse: { type: 'string' },
@@ -765,6 +882,8 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     { command: 'render', times: false },
   )
   const v = { ...parsed, draft: drafted.draft }
+  const audioOnly = v['audio-only'] === true
+  if (audioOnly) checkAudioOnly(v)
   const audio = v['no-audio'] !== true
   const loudness = v.loudness === undefined ? undefined : Number(v.loudness)
   if (loudness !== undefined && !Number.isFinite(loudness))
@@ -814,8 +933,12 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     throw new Error(
       `Job ${job.name} renders in the ${job.host} host; make a new job for --host ${v.host}.`,
     )
+  if (audioOnly && job && (v.from ?? v.to ?? v.variant) !== undefined)
+    throw new Error(
+      `Job ${job.name} froze its window and variant; make a new job with shaderera job --from, --to or --variant.`,
+    )
   // A png job's --out is its folder.
-  if (typeof v.out === 'string' && delivery.format !== 'png')
+  if (typeof v.out === 'string' && !audioOnly && delivery.format !== 'png')
     checkOut(v.out, video, job ? job.range === 'hdr10' : v.hdr10)
   const num = (x: unknown) => (x === undefined ? undefined : Number(x))
   // --from and --to, refused before anything opens when they are not seconds.
@@ -827,6 +950,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   // frames this run renders (a chunk's, the window's; none for a png job's handoff). They open at
   // once with the first, so their opens overlap each other and the save.
   const extraOf = (m: Manifest) => {
+    if (audioOnly) return 0
     const chunkFrames = () => {
       try {
         return job ? (readPlan(planDir(job)).chunks[Number(v.chunk)]?.frames ?? 0) : 0
@@ -845,7 +969,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     return Math.max(1, Math.floor(num(v.workers) ?? defaultWorkers(m, frames))) - 1
   }
   // The GPU encoders' answers come beside the open (exportVideo asks again, answered).
-  if ((video.codec ?? 'h264') === 'h264')
+  if (!audioOnly && (video.codec ?? 'h264') === 'h264')
     void hardwareEncoder(located.manifest.width, located.manifest.height)
   const opened = job
     ? await openJob(root, job, childOptions(v), extraOf)
@@ -858,6 +982,8 @@ export const run = async (argv: readonly string[]): Promise<number> => {
   // saves nothing. A save that throws closes the hosts too, or the process waits on them (#770).
   const revision = await (async () => {
     if (!job) windowOf(project.manifest, from, to)
+    // Sound alone: no frame for a software GPU to slow, and no film to trace to a revision.
+    if (audioOnly) return job?.revision
     await refuseSoftware(opened.child, v['software-gpu'] === true)
     return job?.revision ?? save(root, { by: 'cli' }).id
   })().catch(async (error) => {
@@ -896,6 +1022,36 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     ...(draft ? { label: draft } : {}),
   })
   try {
+    if (audioOnly) {
+      process.once('SIGINT', interrupt)
+      process.once('SIGTERM', interrupt)
+      await listen()
+      const done = await exportSound(project, child, {
+        from: job?.output.from ?? from,
+        to: job?.output.to ?? to,
+        out:
+          typeof v.out === 'string'
+            ? resolve(v.out)
+            : job
+              ? join(root, 'out', `${job.name}.wav`)
+              : undefined,
+        name: typeof v.variant === 'string' ? [safeName(v.variant)] : [],
+        stems: delivery.stems === true,
+        loudness,
+        signal: stop.signal,
+      })
+      if (v.json) {
+        console.log(JSON.stringify({ ...done, ...(revision ? { revision } : {}) }, null, 2))
+        return 0
+      }
+      console.log(
+        `${done.out}\nthe sound alone in ${done.seconds.toFixed(1)} s, no frames rendered`,
+      )
+      if (revision) console.log(`revision: ${revision}`)
+      for (const f of done.stems ?? []) console.log(f)
+      if (done.loudness) console.log(audioLine(done.loudness, done.gainDb, loudness))
+      return 0
+    }
     if (reusing) {
       // A plan of the job that renders only the changed spans and reuses an earlier plan's frames.
       if (!job || typeof v.reuse !== 'string' || typeof v.changed !== 'string')
@@ -1004,7 +1160,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       loudness,
       onFrame,
       signal: stop.signal,
-      revision,
+      revision: revision as string,
       retries,
       ...(v.encoder === undefined ? {} : { encoder: encoderOf(v.encoder) }),
     }).finally(() => progress && process.stderr.write('\n'))
@@ -1026,10 +1182,7 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     if (sound.light) say(`light: ${lightLine(sound.light)}`)
     say(`revision: ${revision}`)
     for (const f of [...(sound.stems ?? []), ...(sound.captions ?? [])]) say(f)
-    if (sound.loudness)
-      say(
-        `audio: ${loudnessLine(sound.loudness)}${sound.gainDb === undefined ? '' : ` (gain ${sound.gainDb.toFixed(2)} dB for ${loudness} LUFS)`}`,
-      )
+    if (sound.loudness) say(audioLine(sound.loudness, sound.gainDb, loudness))
     else if (loudness !== undefined) say('audio: none to bring to a loudness')
     say(`host: ${JSON.stringify(host)}`)
     if (sound.time) {
@@ -1064,6 +1217,10 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     }
   }
 }
+
+/** A mix's loudness as a render says it, with the gain that brought it to `target` LUFS. */
+const audioLine = (l: Loudness, gainDb: number | undefined, target: number | undefined) =>
+  `audio: ${loudnessLine(l)}${gainDb === undefined ? '' : ` (gain ${gainDb.toFixed(2)} dB for ${target} LUFS)`}`
 
 /** Seconds as `m:ss`, or `h:mm:ss` from an hour. */
 const clockTime = (seconds: number) => {
