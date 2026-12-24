@@ -48,6 +48,26 @@ command that prints nothing looks frozen.
 - **Check with fewer frames.** `check` renders every timestamp twice; at 5 s a frame, the default
   50 take over eight minutes. `npx shaderera check --samples 4` still compares two orders.
 - **Render in the background with progress:** `guides/review.md`.
+- **Make a render of more than about half an hour as a plan, on one machine too.** A `render` that
+  is stopped, or whose machine restarts, keeps nothing. In a plan the finished chunks stay, so a
+  stop costs only the chunk in progress, and the file `assemble` writes is the one `render --job`
+  gives:
+
+  ```sh
+  npx shaderera job --name film                 # freezes the film as it is now
+  npx shaderera plan --job film --chunks 12     # out/film.plan
+  npx shaderera render --job film --chunk 0     # then 1, 2, … 11, one after the other
+  npx shaderera assemble --plan out/film.plan   # out/film.mp4, with the sound
+  ```
+
+  After a stop, `npx shaderera plan --status --plan out/film.plan` lists the chunks still missing,
+  each with its command. It takes longer than one `render`: every chunk opens the film again, and
+  `assemble` encodes at the end (a 60 s film with almost free frames took 59 s in 6 chunks, 25 s in
+  one go). Chunks of a few minutes of rendering each keep that share small. A film with
+  `"sequential": true` is different: each chunk first renders every frame before it again, from
+  frame 0, so give it few chunks, or one plain `render`. The chunks are lossless and large: `plan`
+  estimates them and refuses when the disk has no room. Later edits then render only what they
+  changed (`render --reuse --changed`, `docs/delivery.md`), which a plain `render` cannot offer.
 - **More hosts on a big machine.** `render` opens at most 4 hosts; when to give more
   (`--workers`) is in `docs/cli.md`, `render`.
 - **Bake what the host cannot run.** When a frame needs a program project code may not start (a

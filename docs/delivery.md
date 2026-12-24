@@ -360,6 +360,14 @@ it (Clearcast Library Technical Specification v1.6, 2024).
 
 ## Rendering a job on several machines
 
+A job rendered in chunks can use several machines. On one machine it is how a long render survives a
+stop: a plain `render` that is stopped, or whose machine restarts, keeps nothing, while the finished
+chunks of a plan stay, and `plan --status` lists the ones still to render. On one machine it takes
+longer than `render`, since each chunk opens the film again and the encode comes after them all;
+chunks of a few minutes of rendering each keep that share small. A film with `"sequential": true`
+first renders every frame before the chunk again, from frame 0, so the later chunks cost more and
+more: give it few chunks, or one `render`.
+
 ```sh
 npx shaderera plan --job spot --chunks 4          # out/spot.plan/plan.json
 npx shaderera render --job spot --chunk 0         # on any machine with the project at the job's revision
