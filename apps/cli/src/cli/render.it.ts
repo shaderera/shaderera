@@ -117,6 +117,60 @@ test('render --stop ends the render running in the project cleanly, and says whe
   assert.deepEqual(readdirSync(join(root, '.shaderera', 'render')), [])
 })
 
+test("a canvas film's deferred drawing is timed as its drawing, not the compositor's (#867)", {
+  skip: !ffmpeg && 'no ffmpeg',
+}, () => {
+  const main = fileURLToPath(new URL('./main.ts', import.meta.url))
+  const root = copy('./fixtures/mcp/')
+  const manifest = join(root, 'shaderera.json')
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      ...JSON.parse(readFileSync(manifest, 'utf8')),
+      width: 1280,
+      height: 720,
+      fps: 10,
+      duration: 1,
+    }),
+  )
+  // Skia blurs only when the canvas is read: render() itself returns at once.
+  writeFileSync(
+    join(root, 'src', 'composition.ts'),
+    [
+      "import type { Open } from '@shaderera/core'",
+      'const open: Open = ({ io }) => {',
+      '  const canvas = io.canvas(1280, 720)',
+      "  const g = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D",
+      '  return {',
+      '    render: (t) => {',
+      "      g.fillStyle = '#ddd'",
+      '      g.fillRect(0, 0, 1280, 720)',
+      "      g.filter = 'blur(24px)'",
+      "      g.fillStyle = '#446'",
+      '      for (let i = 0; i < 6; i++) g.fillRect(50 + 20 * i + 40 * t, 50 + 20 * i, 1000, 500)',
+      "      g.filter = 'none'",
+      '      return { color: canvas }',
+      '    },',
+      '  }',
+      '}',
+      'export default open',
+    ].join('\n'),
+  )
+  const out = join(tempDir('render'), 'film.mp4')
+  const r = spawnSync(
+    process.execPath,
+    [main, 'render', '--root', root, '--out', out, '--no-audio', '--workers', '1', '--json'],
+    { encoding: 'utf8' },
+  )
+  assert.equal(r.status, 0, r.stderr)
+  const found = (
+    JSON.parse(r.stdout) as { findings: { code: string; measured?: string }[] }
+  ).findings.find((f) => f.code === 'frame-time')
+  assert.ok(found?.measured, r.stdout)
+  const t = JSON.parse(found.measured) as FrameTime
+  assert.ok(t.renderMs > t.composeMs, found.measured)
+})
+
 test("a render's frame time adds up: the hosts' drawing, io.video, compositor and readback and the encoder make the frame (#497)", {
   skip: !ffmpeg && 'no ffmpeg',
 }, () => {

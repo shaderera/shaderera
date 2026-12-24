@@ -343,6 +343,16 @@ const checkSized = (canvas: Canvas, width: number, height: number): Canvas => {
   return canvas
 }
 
+/**
+ * Draws each canvas layer now. @napi-rs/canvas defers most drawing until the canvas is read, so
+ * without this read the film's own drawing is timed as the compositor's (#867).
+ */
+const rasterised = (layers: readonly Layer[]): readonly Layer[] => {
+  for (const { color } of layers)
+    if (isCanvas(color)) color.getContext('2d').getImageData(0, 0, 1, 1)
+  return layers
+}
+
 /** A layer as bytes or a texture, with its depth: what the compositors take. */
 const toGpuLayer = (layer: Layer, width: number, height: number): GpuLayer => {
   const color = layer.color as unknown
@@ -482,8 +492,12 @@ const handle = async (m: Request, timer: FrameTimer = timeFrame()): Promise<unkn
       const frame = frameAt(m.t, manifest.fps)
       const layers = lightChecked(
         finalOnly(
-          flattenFrame(
-            await counted(() => s.render(m.t, { width, height, intent: m.intent, frame }), timer),
+          await counted(
+            async () =>
+              rasterised(
+                flattenFrame(await s.render(m.t, { width, height, intent: m.intent, frame })),
+              ),
+            timer,
           ),
           m.intent,
           m.t,
