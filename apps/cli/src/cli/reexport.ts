@@ -19,7 +19,7 @@ import {
 } from './ffmpeg.ts'
 import { openMix } from './mix.ts'
 import { fileTimecode, prerollOf } from './preroll.ts'
-import { extensionOf } from './render.ts'
+import { checkOut, extensionOf } from './render.ts'
 
 /**
  * `shaderera reexport audio --job <name> [--onto file] [--out file] [--no-audio] [--loudness=LUFS]`:
@@ -62,6 +62,8 @@ export const run = async (argv: readonly string[]): Promise<number> => {
       `Job ${job.name} is a png handoff, whose delivery.json records its sound and captions: render it with render --job.`,
     )
   const video = videoOptionsOf(job.delivery)
+  // The captions' sidecars take only its name.
+  if (what === 'audio' && typeof v.out === 'string') checkOut(v.out, video, job.range === 'hdr10')
   // The job's own file, as render --job writes it.
   const own = join(root, 'out', `${job.name}${extensionOf(video.codec)}`)
   const out = typeof v.out === 'string' ? resolve(v.out) : own

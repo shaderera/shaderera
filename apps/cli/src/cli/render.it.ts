@@ -441,6 +441,52 @@ test('after prune --keep 0, render --job and restore still work, and diff says t
   assert.equal(readFileSync(join(root, 'asset.bin'), 'utf8'), 'A only')
 })
 
+test("--out of another format's name is refused before the source opens or a folder is made (#873)", {
+  skip: !ffmpeg && 'no ffmpeg',
+}, async () => {
+  const root = copy('./fixtures/mcp/')
+  const cli = (...args: string[]) => run(...args, '--root', root)
+  const out = (name: string) => join(root, 'out', 'new', name)
+  for (const [name, format] of [['e.wav'], ['e.webm'], ['e'], ['e.mp4', 'prores-hq']] as const) {
+    const r = await cli('render', '--out', out(name), ...(format ? ['--format', format] : []))
+    assert.equal(r.status, 2, r.stdout)
+    assert.match(
+      r.stderr,
+      /--out .*: an? (H\.264|ProRes) film is a .* file\. Write --out .*e\.(mp4|mov)\.$/m,
+    )
+  }
+  // Nothing was made: no out/, no revision, no build of the source.
+  assert.deepEqual(
+    ['out', 'versions', '.shaderera/node'].filter((d) => existsSync(join(root, d))),
+    [],
+  )
+
+  // A job's file, a plan's and a remux follow the job's format; a png job's --out is a folder.
+  for (const [name, ...flags] of [['v'], ['pro', '--format', 'prores-hq'], ['frames', '--png']])
+    assert.equal((await cli('job', '--name', name as string, '--to', '0.2', ...flags)).status, 0)
+  assert.equal((await cli('plan', '--job', 'v', '--chunks', '1')).status, 0)
+  assert.equal((await cli('render', '--job', 'v', '--chunk', '0')).status, 0)
+  assert.equal((await cli('render', '--job', 'v')).status, 0)
+  const plan = join(root, 'out', 'v.plan')
+  for (const args of [
+    ['render', '--job', 'v', '--out', out('e.wav')],
+    ['render', '--job', 'pro', '--out', out('e.mp4')],
+    ['assemble', '--plan', plan, '--out', out('e.wav')],
+    ['reexport', 'audio', '--job', 'v', '--out', out('e.wav')],
+  ]) {
+    const r = await cli(...args)
+    assert.equal(r.status, 2, r.stdout)
+    assert.match(r.stderr, /film is a .* file\. Write --out /, args.join(' '))
+  }
+  assert.equal(existsSync(join(root, 'out', 'new')), false)
+  const png = await cli('render', '--job', 'frames', '--out', out('frames'))
+  assert.equal(png.status, 0, png.stderr)
+  assert.ok(existsSync(join(out('frames'), 'delivery.json')))
+  const other = await cli('assemble', '--plan', plan, '--out', out('E.M4V'))
+  assert.equal(other.status, 0, other.stderr)
+  assert.equal(probe(out('E.M4V')).video?.codec, 'h264')
+})
+
 // The mix's rules are tested in mix.it.ts; this proves render reaches them.
 test('render reaches the mix: a src without sound is no error, an unreadable one is named', {
   skip: !ffmpeg && 'no ffmpeg',

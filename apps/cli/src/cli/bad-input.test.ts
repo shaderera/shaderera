@@ -8,7 +8,7 @@ import { findProject } from '../node/project.ts'
 import { effectiveParams, windowOf } from '../project/jobs.ts'
 import { readRequirements } from '../project/requirements.ts'
 import { revisionOf, save } from '../project/revisions.ts'
-import { crfOf } from './render.ts'
+import { checkOut, crfOf } from './render.ts'
 import { variantList } from './variants.ts'
 
 // What PowerShell's `Set-Content -Encoding utf8` puts first.
@@ -52,6 +52,33 @@ test('--crf is a whole number 0–51', () => {
   assert.equal(crfOf('51'), 51)
   for (const bad of ['99', 'abc', '-1', '18.5'])
     assert.throws(() => crfOf(bad), /--crf is a whole number 0–51, lower is better/)
+})
+
+test("--out has an extension its codec's file can have, and the refusal gives a name (#873)", () => {
+  const hevc = true
+  const taken: [Parameters<typeof checkOut>[1], boolean, string[]][] = [
+    [{}, false, ['.mp4', '.m4v', '.mov', '.mkv', '.MP4']],
+    [{ editList: false }, false, ['.mp4', '.m4v', '.mov']],
+    [{}, hevc, ['.mp4', '.m4v', '.mov']],
+    [{ codec: 'prores-hq' }, false, ['.mov', '.mkv']],
+    [{ codec: 'prores-4444' }, hevc, ['.mov', '.MOV', '.mkv']],
+  ]
+  for (const [video, hdr10, good] of taken)
+    for (const ext of ['.mp4', '.m4v', '.mov', '.mkv', '.MP4', '.MOV', '.wav', '.webm', '.gif', ''])
+      if (good.includes(ext) || good.includes(ext.toLowerCase()))
+        checkOut(`out/e${ext}`, video, hdr10)
+      else assert.throws(() => checkOut(`out/e${ext}`, video, hdr10), /^Error: --out out\/e/)
+  assert.throws(
+    () => checkOut('out/e.wav', {}),
+    /^Error: --out out\/e\.wav: an H\.264 film is a \.mp4, \.m4v, \.mov or \.mkv file\. Write --out out\/e\.mp4\.$/,
+  )
+  assert.throws(
+    () => checkOut('out/e.mp4', { codec: 'prores-hq' }),
+    /^Error: --out out\/e\.mp4: a ProRes film is a \.mov or \.mkv file\. Write --out out\/e\.mov\.$/,
+  )
+  assert.throws(() => checkOut('out/v1.2/e', {}), /Write --out out\/v1\.2\/e\.mp4\.$/)
+  assert.throws(() => checkOut('out/', {}), /Write --out out\/film\.mp4\.$/)
+  assert.throws(() => checkOut('out/.mp4', {}), /Write --out out\/film\.mp4\.$/)
 })
 
 test('a reversed window says --to must be after --from', () => {
