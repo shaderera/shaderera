@@ -97,6 +97,11 @@ export const run = async (argv: readonly string[]): Promise<number> => {
     throw new Error(
       `${onto} is not a file Shaderera rendered (no video, or no shaderera_revision tag).`,
     )
+  // The copied packets keep those times in any container: an mp4 of them is not the one render gives.
+  if (was.container.startsWith('matroska') && containerOf(out, video.codec) !== 'matroska')
+    throw new Error(
+      `${onto} is an .mkv, which holds its frames' times in whole milliseconds, too coarse for ${out}: write --out ${base}.mkv, or render the job instead.`,
+    )
   const of = jobOfFile(listJobs(root), job, onto, was.revision)
   const { project, child } = await openJob(root, job, childOptions(v))
   const partial = `${out}.${process.pid}.partial`
