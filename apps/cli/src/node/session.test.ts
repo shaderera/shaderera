@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   cpSync,
+  mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -148,6 +149,37 @@ test('an edit to a linked file while the source opens is not missed (#872)', asy
     const second = (await session.open()).child
     assert.deepEqual(await second.inspect(0), { grey: 30 })
     assert.equal((await session.open()).child, second)
+  } finally {
+    session.close()
+  }
+})
+
+test('a module each build writes to out/ does not reopen the source at every call (#872)', async () => {
+  const { root } = linkedFilm()
+  // Vite writes the built config here; without it, beside the config, which the watcher sees.
+  mkdirSync(join(root, 'node_modules'))
+  writeFileSync(
+    join(root, 'vite.config.ts'),
+    `import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+const out = join(import.meta.dirname, 'out')
+const buildStart = () => {
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(out, 'gen.ts'), 'export const gen = 1')
+}
+export default { plugins: [{ name: 'codegen', buildStart }] }
+`,
+  )
+  const entry = join(root, 'src', 'composition.ts')
+  writeFileSync(
+    entry,
+    `import { gen } from '../out/gen.ts'\nexport const used = gen\n${readFileSync(entry, 'utf8')}`,
+  )
+  const session = createNodeSession(root)
+  try {
+    const first = (await session.open()).child
+    assert.ok(first.unheld?.some((f) => f.endsWith('gen.ts')))
+    assert.equal((await session.open()).child, first)
   } finally {
     session.close()
   }

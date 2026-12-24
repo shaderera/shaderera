@@ -1,7 +1,8 @@
-import { type FSWatcher, statSync, watch } from 'node:fs'
+import { type FSWatcher, realpathSync, statSync, watch } from 'node:fs'
 import { join } from 'node:path'
 import { open } from '../cli/args.ts'
 import type { Child } from './child.ts'
+import { outside } from './inside.ts'
 import type { Project } from './project.ts'
 
 export type Opened = { project: Project; child: Child }
@@ -46,8 +47,9 @@ const editedSince = (files: readonly string[], since: number): (() => boolean) =
  * One cached Node child for a project (`variant` and `host` as the CLI's flags), with the project
  * as it was read when the child opened.
  * Both are dropped together, and lazily rebuilt, when a project file changes (shaderera.json too).
- * The watcher does not see the film's modules behind a link or outside the root (`unheld`): each
- * open compares their modification times instead (#872).
+ * The watcher does not see the film's modules behind a link or outside the root: each open compares
+ * their modification times instead (#872). One in out/ is left alone, as notProject leaves it: a
+ * build may write it.
  */
 export const createNodeSession = (
   root: string,
@@ -86,10 +88,11 @@ export const createNodeSession = (
       if (!opened) {
         const began = Date.now()
         since = began
-        opened = open({ root, ...o }).then((c) => ({
-          ...c,
-          edited: editedSince(c.child.unheld ?? [], began),
-        }))
+        opened = open({ root, ...o }).then((c) => {
+          const project = realpathSync.native(root)
+          const files = (c.child.unheld ?? []).filter((file) => outside(project, file))
+          return { ...c, edited: editedSince(files, began) }
+        })
       }
       const current = opened
       current.catch(() => {
