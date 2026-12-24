@@ -13,6 +13,7 @@ const EXPENSIVE = 'guides/speed.md, "Expensive films"'
  */
 export type FrameTime = {
   frames: number
+  /** The hosts that took the frames: how many worked on average when some were closed for memory. */
   hosts: number
   /** The wall time of the export over its frames, in ms. */
   frameMs: number
@@ -39,13 +40,15 @@ export type FrameTime = {
  * in all, from each host's render time (re-checked and preroll frames are render calls too: the
  * hosts' figures are per call). A host's part sets the pace when the encoder is idle, it is the
  * largest of the drawing, the io.video waits, the file waits and the compositor, and on its hosts it
- * fills at least half the wall time.
+ * fills at least half the wall time. `closed`: some hosts were closed when memory ran low (#868). The
+ * frames go round the hosts there are, and the one with the most renders worked all along.
  */
 export const frameTime = (o: {
   frames: number
   wallMs: number
   writeMs: number
   hosts: readonly RenderTime[]
+  closed?: boolean
 }): FrameTime => {
   const renders = o.hosts.reduce((n, h) => n + h.renders, 0)
   const per = (ms: number) => (renders > 0 ? ms / renders : 0)
@@ -54,14 +57,15 @@ export const frameTime = (o: {
   const readMs = Math.min(renderMs - videoMs, per(o.hosts.reduce((n, h) => n + h.readMs, 0)))
   const composeMs = per(o.hosts.reduce((n, h) => n + h.composeMs, 0))
   const frameMs = o.frames > 0 ? o.wallMs / o.frames : 0
-  const hosts = Math.max(1, o.hosts.length)
+  const most = Math.max(0, ...o.hosts.map((h) => h.renders))
+  const hosts = o.closed && most > 0 ? renders / most : Math.max(1, o.hosts.length)
   const encoderIdle = o.writeMs <= o.wallMs / 4
   const own = renderMs - videoMs - readMs
   const paces = (ms: number, ...others: number[]) =>
     encoderIdle && frameMs > 0 && others.every((n) => ms > n) && ms / hosts >= frameMs / 2
   return {
     frames: o.frames,
-    hosts: o.hosts.length,
+    hosts,
     frameMs,
     renderMs,
     videoMs,
@@ -79,7 +83,7 @@ const ms = (n: number) => `${n.toFixed(1)} ms`
 
 /** One line: `time: 40.0 ms a frame · on the host: drawing 22.0 ms, compositor and readback 7.0 ms, …`. */
 export const frameTimeLine = (t: FrameTime) =>
-  `time: ${ms(t.frameMs)} a frame · ${t.hosts > 1 ? `on each of ${t.hosts} hosts` : 'on the host'}: drawing ${ms(t.renderMs - t.videoMs - t.readMs)}, compositor and readback ${ms(t.composeMs)}, waiting on io.video ${ms(t.videoMs)}, waiting on files ${ms(t.readMs)} · ${
+  `time: ${ms(t.frameMs)} a frame · ${t.hosts > 1 ? (Number.isInteger(t.hosts) ? `on each of ${t.hosts} hosts` : `on each host, ${t.hosts.toFixed(1)} at work on average`) : 'on the host'}: drawing ${ms(t.renderMs - t.videoMs - t.readMs)}, compositor and readback ${ms(t.composeMs)}, waiting on io.video ${ms(t.videoMs)}, waiting on files ${ms(t.readMs)} · ${
     t.encoderIdle
       ? `encoder idle (it took each frame in ${ms(t.encoderMs)} and waited for the next)`
       : `encoder busy (each frame waited ${ms(t.encoderMs)} for it)`

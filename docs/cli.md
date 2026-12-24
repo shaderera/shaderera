@@ -685,10 +685,12 @@ time: idle) or set the pace (busy). The waits on files are `io.read`, `io.font`,
 included; a still or a bake frame the host decodes itself (a still too large for the cache) and
 `io.cache`'s `make` count as drawing. Waits at the same time count once, as `io.video`'s when one
 of its frames is among them. What was asked for ahead counts only in the `render` call it comes in,
-and only from when the film's own work first leaves the host free to wait. With several hosts the host's figures are each host's, so they count once over the
-hosts. While the encoder is idle, the host's four over the hosts plus the time each frame waited
-on the encoder add up to the wall time a frame within a quarter of it: the rest is the CLI's own
-work on each frame and, in the browser host, laying out the film's `dom`, which none of them
+and only from when the film's own work first leaves the host free to wait. With several hosts the
+host's figures are each host's, so they count once over the hosts (over how many were at work on
+average, when some were closed for [memory](#render)). While the encoder is idle, the host's four
+over the hosts plus the time each frame waited on the encoder add up to the wall time a frame within
+a quarter of it: the rest is the CLI's own work on each frame and, in the browser host, laying out
+the film's `dom`, which none of them
 counts. A busy encoder sets the pace, and the hosts' work on the next frames overlaps its wait, so
 the sum can then be more than the frame. When the encoder is idle and one of the host's parts is
 its largest and fills at least half of each host's share of the time, a second line names it: the
@@ -712,7 +714,8 @@ The compositor and readback take most of each frame while the encoder waits: eve
 ```
 
 With `--json` it is the `frame-time` finding (`info`), whose `measured` holds the figures as JSON:
-`frames`, `hosts`, `frameMs`, `renderMs` (the render call, its waits included), `videoMs`, `readMs`
+`frames`, `hosts` (a fraction when some were closed for memory: how many were at work on average),
+`frameMs`, `renderMs` (the render call, its waits included), `videoMs`, `readMs`
 (the waits on files), `composeMs` (the compositor and readback), `encoderMs`, `encoderIdle`, and
 `drawing`, `compositor` and `files` (the part a second line names).
 A render of frames made before the encode (`--hdr10`, `assemble`) has none.

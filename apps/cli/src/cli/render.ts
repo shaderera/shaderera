@@ -479,6 +479,7 @@ const exportOnce = async (
           wallMs: performance.now() - exported,
           writeMs,
           hosts: profiles.map((p) => p.time),
+          closed: hosts.some((h) => h.retired),
         })
       : undefined
     const probed = probe(partial)
