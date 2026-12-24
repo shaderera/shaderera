@@ -239,22 +239,26 @@ const inputs = (clips: readonly Clip[]): string[] => [
 ]
 
 /**
- * The clips as one filter graph ending in `[mix]`: each trimmed to the window (starting at
- * `from`), delayed to its place, given its gain and mixed without amix's default scaling. Clip i is
- * input `first + i`; the envelopes of clips whose gain changes over time follow the clips, in order.
+ * The clips as one filter graph ending in `[mix]`: each brought to the mix's rate, trimmed to the
+ * window (starting at `from`), delayed to its place, given its gain and mixed without amix's default
+ * scaling. Times are rounded to the mix's samples one by one, never their differences, so clips that
+ * meet in the film meet in every window. Clip i is input `first + i`; the envelopes of clips whose
+ * gain changes over time follow the clips, in order.
  */
 const graph = (clips: readonly Clip[], from: number, first: number): string => {
   let envelope = first + clips.length
+  const sample = (seconds: number) => Math.round(seconds * RATE)
   const chains = clips.map((c, i) => {
-    const start = (c.from ?? 0) + Math.max(0, from - c.at)
-    const end = c.to === undefined ? '' : `:end=${s(c.to)}`
-    const delay = Math.round(Math.max(0, c.at - from) * 1000)
-    const placed = `[${i + first}:a]atrim=start=${s(start)}${end},asetpts=PTS-STARTPTS,adelay=${delay}:all=1`
+    const delay = sample(c.at) - sample(from)
+    const start = sample(c.from ?? 0) + Math.max(0, -delay)
+    const end = c.to === undefined ? '' : `:end_pts=${sample(c.to)}`
+    // aresample's timestamps count samples at RATE, which start_pts and end_pts are in.
+    const placed = `[${i + first}:a]aresample=${RATE},atrim=start_pts=${start}${end},asetpts=PTS-STARTPTS,adelay=${Math.max(0, delay)}S:all=1`
     if (!c.gainFile) return `${placed},volume=${typeof c.gain === 'number' ? c.gain : 1}[a${i}]`
     // Both on the window's timeline from 0, multiplied sample by sample.
     const stereo = `aformat=sample_fmts=flt:sample_rates=${RATE}:channel_layouts=stereo`
     return [
-      `${placed},aresample=${RATE},${stereo}[c${i}]`,
+      `${placed},${stereo}[c${i}]`,
       `[${envelope++}:a]pan=stereo|c0=c0|c1=c0,${stereo}[e${i}]`,
       `[c${i}][e${i}]amultiply[a${i}]`,
     ].join(';')
